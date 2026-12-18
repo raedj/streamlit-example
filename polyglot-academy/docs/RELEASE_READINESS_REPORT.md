@@ -13,7 +13,7 @@ Test and artifact numbers below come from `tools/state_report.py` (see `docs/PRO
 | On a real phone | Speech recognition with the phone engine works (owner report, K-31). Everything else on the device list is unchecked: `docs/DEVICE_CHECKLIST_AR.md` |
 | Open defects | K-34: Gemini does not connect from the owner's phone |
 | Accessibility | Contrast and element names checked automatically; TalkBack not run on a device |
-| Performance | Not measured on a phone (K-30, K-33) |
+| Performance | Not measured on a phone (K-30, K-33). APK size and dex method budget checked after each build by `tools/perf_budget.py` (REC-025); cold start: `docs/DEVICE_CHECKLIST_AR.md` 1.6 |
 | Privacy | Enforced and tested in code; no third-party SDKs; no hosted privacy policy yet |
 | Content | Checked by two AI models from different companies; not reviewed by a native speaker, and labelled so in the app |
 

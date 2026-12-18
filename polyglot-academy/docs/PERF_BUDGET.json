@@ -1,0 +1,42 @@
+{
+  "_about": "Size budget for the Android APKs (ADVISORY_BOARD REC-025). Checked by tools/perf_budget.py; change the baseline only with --accept and a reason.",
+  "max_growth": 0.1,
+  "baseline": {
+    "debug": {
+      "apk_bytes": 67238512,
+      "dex_files": 19,
+      "dex_method_refs": 187304,
+      "native_lib_bytes": 34818932,
+      "asset_bytes": 21502813
+    },
+    "release": {
+      "apk_bytes": 35932085,
+      "dex_files": 1,
+      "dex_method_refs": 25430,
+      "native_lib_bytes": 34818932,
+      "asset_bytes": 21513824
+    }
+  },
+  "history": [
+    {
+      "date": "2026-12-18",
+      "reason": "First baseline: build of Part 30 (commit e2d9338)",
+      "values": {
+        "debug": {
+          "apk_bytes": 67238512,
+          "dex_files": 19,
+          "dex_method_refs": 187304,
+          "native_lib_bytes": 34818932,
+          "asset_bytes": 21502813
+        },
+        "release": {
+          "apk_bytes": 35932085,
+          "dex_files": 1,
+          "dex_method_refs": 25430,
+          "native_lib_bytes": 34818932,
+          "asset_bytes": 21513824
+        }
+      }
+    }
+  ]
+}
