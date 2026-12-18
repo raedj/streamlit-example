@@ -8,6 +8,21 @@ import kotlinx.coroutines.delay
 
 enum class NetworkState { ONLINE, OFFLINE }
 
+/**
+ * Where one kind of AI task should go first (ADVISORY_BOARD REC-015). The learner sets it per feature; privacy
+ * consent is checked for every provider either way, so no preference can send data the learner did not allow.
+ * Closed answers in lessons and reviews never reach a model: the app's own rules check them (AnswerChecker).
+ */
+@kotlinx.serialization.Serializable
+enum class RoutePreference {
+    /** The provider chosen for the feature (or the preferred one) first, then local ones, then cloud ones if allowed. */
+    AS_CHOSEN,
+    /** Local-network and on-device models first; the chosen cloud provider only when none of them answers. */
+    LOCAL_FIRST,
+    /** Never a cloud provider for this feature. */
+    LOCAL_ONLY,
+}
+
 data class RoutingContext(
     val privacy: PrivacySettings,
     val network: NetworkState,
@@ -18,9 +33,10 @@ data class RoutingContext(
     /** Providers whose runtime is available on this device (ON_DEVICE only). */
     val onDeviceReady: Boolean,
     val perItemCloudConsent: Boolean = false,
+    val preference: RoutePreference = RoutePreference.AS_CHOSEN,
 )
 
-enum class SkipReason { DISABLED, NOT_CONFIGURED, MISSING_CAPABILITY, PRIVACY, OFFLINE, RUNTIME_UNAVAILABLE }
+enum class SkipReason { DISABLED, NOT_CONFIGURED, MISSING_CAPABILITY, PRIVACY, OFFLINE, RUNTIME_UNAVAILABLE, TASK_POLICY }
 
 data class Candidate(val provider: ProviderId, val skip: SkipReason?, val privacyDenial: PrivacyDecision.Denied? = null)
 
@@ -50,13 +66,19 @@ object ProviderRouter {
         val loc = { id: ProviderId -> ProviderCatalog.of(id).location }
         val ordered = buildList {
             val preferredUsable = ctx.preferred?.takeIf { it in usable }
+            // Local first: every usable local model goes before a chosen cloud provider.
+            if (ctx.preference == RoutePreference.LOCAL_FIRST && preferredUsable != null && loc(preferredUsable) == ProviderLocation.CLOUD) {
+                usable.filter { loc(it) != ProviderLocation.CLOUD }
+                    .sortedBy { if (loc(it) == ProviderLocation.LOCAL_NETWORK) 0 else 1 }
+                    .forEach { add(it) }
+            }
             if (preferredUsable != null) add(preferredUsable)
             // Cloud fallbacks only when explicitly allowed, or when no preference was given at all.
             val allowOtherCloud = ctx.privacy.allowCloudFallback || ctx.preferred == null
             usable.filter { it != preferredUsable }
                 .sortedBy { when (loc(it)) { ProviderLocation.ON_DEVICE -> 1; ProviderLocation.LOCAL_NETWORK -> 0; ProviderLocation.CLOUD -> 2 } }
                 .forEach { id ->
-                    if (loc(id) != ProviderLocation.CLOUD || allowOtherCloud) add(id)
+                    if (id !in this && (loc(id) != ProviderLocation.CLOUD || allowOtherCloud)) add(id)
                 }
         }
         if (ordered.isEmpty()) return RouteDecision.Blocked(candidates, privacyBlocked = false)
@@ -76,6 +98,7 @@ object ProviderRouter {
             if (d.defaultModel.isBlank() && cfg.model.isNullOrBlank()) return Candidate(d.id, SkipReason.NOT_CONFIGURED)
         }
         if (capability !in d.capabilities) return Candidate(d.id, SkipReason.MISSING_CAPABILITY)
+        if (ctx.preference == RoutePreference.LOCAL_ONLY && d.location == ProviderLocation.CLOUD) return Candidate(d.id, SkipReason.TASK_POLICY)
         if (ctx.network == NetworkState.OFFLINE && d.location != ProviderLocation.ON_DEVICE) return Candidate(d.id, SkipReason.OFFLINE)
         val decision = PrivacyPolicy.evaluate(ctx.privacy, d.location, categories, ctx.perItemCloudConsent)
         if (decision is PrivacyDecision.Denied) return Candidate(d.id, SkipReason.PRIVACY, decision)

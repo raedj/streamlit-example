@@ -125,6 +125,8 @@ data class AppSettings(
     val sync: SyncSettings = SyncSettings(),
     /** Provider chosen for a feature (e.g. Claude for conversations, Gemini for reading photos); missing = the preferred provider. */
     val aiFeatureProviders: Map<com.polyglot.academy.core.ai.AiCapability, com.polyglot.academy.core.ai.ProviderId> = emptyMap(),
+    /** Per feature, whether local models go first or alone (ADVISORY_BOARD REC-015); missing = as chosen. */
+    val aiRoutePreferences: Map<com.polyglot.academy.core.ai.AiCapability, com.polyglot.academy.core.ai.RoutePreference> = emptyMap(),
     val writingPractice: WritingPracticeState = WritingPracticeState(),
     /** Errors the learner reported in built-in content, kept on the device until exported or deleted. */
     val contentReports: List<ContentReport> = emptyList(),

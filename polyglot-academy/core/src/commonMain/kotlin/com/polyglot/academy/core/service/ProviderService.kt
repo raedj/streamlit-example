@@ -65,7 +65,14 @@ class ProviderService(
         val present = ProviderCatalog.all.filter { d -> !d.requiresApiKey || hasKey(d.id) }.map { it.id }.toSet()
         val settings = profiles.currentSettings()
         val preferred = capability?.let { settings.aiFeatureProviders[it] } ?: configs.preferredProvider.first()
-        return RoutingContext(settings.privacy, network(), preferred, cfg, present, onDeviceReady(cfg), perItemCloudConsent)
+        val preference = capability?.let { settings.aiRoutePreferences[it] } ?: com.polyglot.academy.core.ai.RoutePreference.AS_CHOSEN
+        return RoutingContext(settings.privacy, network(), preferred, cfg, present, onDeviceReady(cfg), perItemCloudConsent, preference)
+    }
+
+    /** Sets where one feature's requests go first (REC-015); AS_CHOSEN clears it. */
+    suspend fun setRoutePreference(capability: AiCapability, preference: com.polyglot.academy.core.ai.RoutePreference) = profiles.updateSettings { s ->
+        s.copy(aiRoutePreferences = if (preference == com.polyglot.academy.core.ai.RoutePreference.AS_CHOSEN) s.aiRoutePreferences - capability
+            else s.aiRoutePreferences + (capability to preference))
     }
 
     suspend fun route(capability: AiCapability, categories: Set<DataCategory>): RouteDecision =

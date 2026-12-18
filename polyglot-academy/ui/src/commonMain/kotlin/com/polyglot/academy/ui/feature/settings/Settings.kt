@@ -359,8 +359,18 @@ private fun FeatureProviders(configs: Map<ProviderId, ProviderConfig>, keys: Set
                 id?.let { ProviderCatalog.of(it).displayName } ?: (s[K.PROV_FEATURE_DEFAULT] + (preferred?.let { " (${ProviderCatalog.of(it).displayName})" } ?: ""))
             }, { id -> scope.launch { app.services.providers.setFeatureProvider(cap, id) } })
             if (options.size == 1) Text(s[K.PROV_FEATURE_UNSUPPORTED], style = MaterialTheme.typography.bodySmall, color = c.textMuted)
+            // Where requests of this kind go first (REC-015); consent is checked either way.
+            val pref = app.settings.aiRoutePreferences[cap] ?: com.polyglot.academy.core.ai.RoutePreference.AS_CHOSEN
+            ChipGroup(com.polyglot.academy.core.ai.RoutePreference.entries, setOf(pref), { p ->
+                s[when (p) {
+                    com.polyglot.academy.core.ai.RoutePreference.AS_CHOSEN -> K.ROUTE_AS_CHOSEN
+                    com.polyglot.academy.core.ai.RoutePreference.LOCAL_FIRST -> K.ROUTE_LOCAL_FIRST
+                    com.polyglot.academy.core.ai.RoutePreference.LOCAL_ONLY -> K.ROUTE_LOCAL_ONLY
+                }]
+            }, { p -> scope.launch { app.services.providers.setRoutePreference(cap, p) } })
         }
     }
+    Text(s[K.ROUTE_RULES_NOTE], style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
 }
 
 @Composable

@@ -102,6 +102,27 @@ class AiTest {
         assertEquals(listOf(ProviderId.OPENAI, ProviderId.LOCAL_SERVER), d.ordered)
     }
 
+    @Test fun aFeatureCanSendItsRequestsToLocalModelsFirstOrOnly() {
+        val both = ctx(privacy = cloudOn.copy(allowCloudFallback = true), enabled = setOf(ProviderId.OPENAI, ProviderId.ANTHROPIC, ProviderId.LOCAL_SERVER))
+        val first = ProviderRouter.route(AiCapability.TRANSLATION, emptySet(), both.copy(preference = com.polyglot.academy.core.ai.RoutePreference.LOCAL_FIRST))
+        assertIs<RouteDecision.Route>(first)
+        assertEquals(listOf(ProviderId.LOCAL_SERVER, ProviderId.OPENAI, ProviderId.ANTHROPIC), first.ordered, "local, then the chosen cloud, then allowed fallbacks")
+        val only = ProviderRouter.route(AiCapability.TRANSLATION, emptySet(), both.copy(preference = com.polyglot.academy.core.ai.RoutePreference.LOCAL_ONLY))
+        assertIs<RouteDecision.Route>(only)
+        assertEquals(listOf(ProviderId.LOCAL_SERVER), only.ordered)
+        // With no local model, "local only" blocks instead of falling back to the cloud.
+        val cloudOnly = ProviderRouter.route(AiCapability.CHAT, emptySet(), ctx().copy(preference = com.polyglot.academy.core.ai.RoutePreference.LOCAL_ONLY))
+        assertIs<RouteDecision.Blocked>(cloudOnly)
+        assertEquals(SkipReason.TASK_POLICY, cloudOnly.candidates.first { it.provider == ProviderId.OPENAI }.skip)
+        // A preference never overrides consent: without cloud consent, local first still uses no cloud provider.
+        val noConsent = ctx(privacy = PrivacySettings(), enabled = setOf(ProviderId.OPENAI, ProviderId.LOCAL_SERVER))
+            .copy(preference = com.polyglot.academy.core.ai.RoutePreference.LOCAL_FIRST)
+        assertEquals(listOf(ProviderId.LOCAL_SERVER), (ProviderRouter.route(AiCapability.CHAT, emptySet(), noConsent) as RouteDecision.Route).ordered)
+        // As chosen is the old order.
+        assertEquals(listOf(ProviderId.OPENAI, ProviderId.LOCAL_SERVER, ProviderId.ANTHROPIC),
+            (ProviderRouter.route(AiCapability.TRANSLATION, emptySet(), both) as RouteDecision.Route).ordered)
+    }
+
     @Test fun routerBlocksWhenPrivacyForbidsAndReportsIt() {
         val d = ProviderRouter.route(AiCapability.CHAT, setOf(DataCategory.PERSONAL_NOTES), ctx())
         assertIs<RouteDecision.Blocked>(d)
