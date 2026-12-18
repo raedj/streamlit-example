@@ -56,6 +56,8 @@ data class LearnerProfile(
     val interests: List<String> = emptyList(),
     /** Answers from retention checks (ADVISORY_BOARD REC-004), latest few hundred per language. */
     val retentionChecks: List<com.polyglot.academy.core.analytics.RetentionCheck> = emptyList(),
+    /** When each weak topic was last practised in a weak-point session (ADVISORY_BOARD REC-011). */
+    val weakPractisedAt: Map<String, Long> = emptyMap(),
 ) {
     fun enrollment(code: LanguageCode): LanguageEnrollment? = learningLanguages.firstOrNull { it.language == code }
     val activeEnrollment: LanguageEnrollment? get() = enrollment(activeLearningLanguage)

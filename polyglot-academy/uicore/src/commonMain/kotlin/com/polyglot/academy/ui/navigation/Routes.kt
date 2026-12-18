@@ -17,6 +17,8 @@ sealed interface Route {
     data object Mistakes : Route
     /** A weekly check of words learned a week or more ago (ADVISORY_BOARD REC-004). */
     data object RetentionCheck : Route
+    /** A short session on one weak topic (ADVISORY_BOARD REC-011). */
+    data class WeakSpot(val topicKey: String) : Route
     data object Grammar : Route
     data class GrammarTopic(val topicId: String) : Route
     data object Reading : Route
@@ -80,6 +82,7 @@ sealed interface Route {
             is Material -> "material|${r.materialId}"
             Search -> "search"; Plan -> "plan"; Progress -> "progress"
             is WordCheck -> "wordCheck|${r.language.name}"
+            is WeakSpot -> "weak|${r.topicKey}"
             is Assessment -> "assess|${r.language?.name.orEmpty()}|${r.fromOnboarding}"
             is TutorDetail -> "tutor|${r.tutorId}"
             is Conversation -> "conv|${r.tutorId}|${r.scenarioId.orEmpty()}|${r.offline}"
@@ -113,6 +116,7 @@ sealed interface Route {
                 "material" -> Material(arg(1))
                 "search" -> Search; "plan" -> Plan; "progress" -> Progress
                 "wordCheck" -> WordCheck(LanguageCode.valueOf(arg(1)))
+                "weak" -> WeakSpot(arg(1))
                 "assess" -> Assessment(arg(1).ifEmpty { null }?.let(LanguageCode::valueOf), arg(2) == "true")
                 "tutor" -> TutorDetail(arg(1))
                 "conv" -> Conversation(arg(1), arg(2).ifEmpty { null }, arg(3) == "true")

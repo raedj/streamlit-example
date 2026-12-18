@@ -81,14 +81,16 @@ import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 
-data class HomeData(val snapshot: DashboardSnapshot, val plan: DailyPlan, val loop: com.polyglot.academy.core.gamification.DailyLoop)
+data class HomeData(val snapshot: DashboardSnapshot, val plan: DailyPlan, val loop: com.polyglot.academy.core.gamification.DailyLoop,
+    val weak: com.polyglot.academy.core.learning.WeakTopic? = null)
 
 @Composable
 fun HomeScreen() {
     val app = LocalApp.current
     val s = LocalStrings.current
     val loader = rememberLoader(app.profile.activeLearningLanguage, app.profile.dailyMinutes, app.profile.dailyXpGoal, app.profile.learningLanguages) {
-        HomeData(app.services.dashboard.snapshot(), app.services.plans.today(), app.services.gamification.today(app.profile.activeLearningLanguage))
+        HomeData(app.services.dashboard.snapshot(), app.services.plans.today(), app.services.gamification.today(app.profile.activeLearningLanguage),
+            app.services.weakness.suggestion(app.profile.activeLearningLanguage))
     }
     var offline by remember { mutableStateOf(false) }
     // Polled on a background dispatcher: an endless loop on the composition's clock keeps the screen
@@ -163,6 +165,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.HomeContent(data: Hom
     // On a tablet or desktop: what to do today on one side, how the week went on the other.
     TwoPane(first = {
         RecommendationCard(snap.recommendation, snap)
+        data.weak?.let { WeakSpotCard(it, snap.language) }
         TodayCard(data)
         WordLevelCard(snap.language)
 
@@ -379,5 +382,20 @@ private fun WordLevelCard(language: com.polyglot.academy.core.model.LanguageCode
         Text(s[K.HOME_WORDS_TITLE], style = MaterialTheme.typography.titleMedium)
         LabeledProgress(s.f(K.HOME_WORDS_LEVEL, words.level, words.started, words.total), "", words.started.toFloat() / words.total.coerceAtLeast(1))
         QuietButton(s[K.HOME_WORDS_OPEN], { app.nav.push(Route.WordLevel(words.level)) })
+    }
+}
+
+/** The topic the learner keeps getting wrong, with one button to a short session on it (ADVISORY_BOARD REC-011). */
+@Composable
+private fun WeakSpotCard(topic: com.polyglot.academy.core.learning.WeakTopic, language: com.polyglot.academy.core.model.LanguageCode) {
+    val app = LocalApp.current
+    val s = LocalStrings.current
+    val c = PolyglotTheme.colors
+    val explain = if (app.profile.explanationLanguage == com.polyglot.academy.core.model.LanguageCode.ARABIC && language != com.polyglot.academy.core.model.LanguageCode.ARABIC)
+        com.polyglot.academy.core.model.LanguageCode.ARABIC else com.polyglot.academy.core.model.LanguageCode.ENGLISH
+    PolyCard {
+        Text(s.f(K.WEAK_CARD_TITLE, topic.title.forLanguage(explain)), style = MaterialTheme.typography.titleMedium)
+        Text(s.f(K.WEAK_CARD_BODY, topic.mistakes, com.polyglot.academy.core.learning.Weakness.SESSION), style = MaterialTheme.typography.bodyMedium, color = c.textSecondary)
+        com.polyglot.academy.ui.designsystem.SecondaryButton(s[K.WEAK_CARD_START], { app.nav.push(Route.WeakSpot(topic.key)) }, Modifier.fillMaxWidth())
     }
 }

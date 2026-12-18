@@ -290,6 +290,23 @@ class UiFlowTest {
         assertTrue(runBlocking { app.store.attempts(LanguageCode.ENGLISH).first() }.isEmpty())
     }
 
+    @Test fun repeatedMistakesOnOneGrammarPointLeadToAShortSessionOnIt() = runDesktopComposeUiTest(800, 1700) {
+        val app = TestApp(); app.profile(); app.seedActivity()
+        val en = LanguageCode.ENGLISH
+        val lesson = com.polyglot.academy.core.content.Curriculum.of(en).lessons
+            .first { l -> l.grammarTopicId != null && l.exercises.count(com.polyglot.academy.core.learning.Weakness::practisesGrammar) >= 3 }
+        runBlocking {
+            lesson.exercises.filter(com.polyglot.academy.core.learning.Weakness::practisesGrammar).take(3).forEach { e ->
+                app.services.study.recordExercise(en, lesson.id, e, com.polyglot.academy.core.service.ExerciseOutcome(false, 0.0, "x"), "wrong", 1_000, 0, "p")
+            }
+        }
+        setContent { AppUnderTest(app, listOf(Route.TabRoot(Tab.HOME))) }
+        waitForText("A point to practise:", substring = true, timeout = 30_000)
+        onNodeWithText("Practise it now").performScrollTo().performClick()
+        waitForText("Exercise 1 of", substring = true)
+        onNodeWithText("Read the rule first").assertExists()
+    }
+
     @Test fun aWeeklyRetentionCheckIsMeasuredAndShownBesideTheEstimate() = runDesktopComposeUiTest(800, 1700) {
         val app = TestApp(); app.profile(); app.seedActivity()
         val en = LanguageCode.ENGLISH
@@ -513,7 +530,7 @@ class UiFlowTest {
             Route.Courses(), Route.Review, Route.Mistakes, Route.Grammar, Route.Reading, Route.Listening, Route.SentenceListening,
             Route.SentenceWriting, Route.SpeedDrill, Route.GuidedDialogue, Route.Writing, Route.Pronunciation, Route.Letters,
             Route.SpeakingPath, Route.Phrasebook, Route.Vocabulary, Route.Library, Route.Search, Route.Plan, Route.Progress,
-            Route.Scenarios, Route.Settings, Route.History, Route.PrivacyNotice, Route.WordLevels, Route.WordLevel(1), Route.RetentionCheck,
+            Route.Scenarios, Route.Settings, Route.History, Route.PrivacyNotice, Route.WordLevels, Route.WordLevel(1), Route.RetentionCheck, Route.WeakSpot(com.polyglot.academy.core.learning.Weakness.TONES),
         ) + SettingsSection.entries.map { Route.SettingsPage(it) }
         var current by androidx.compose.runtime.mutableStateOf(screens.first())
         setContent { androidx.compose.runtime.key(current) { AppUnderTest(app, listOf(Route.TabRoot(Tab.HOME), current).distinct()) } }

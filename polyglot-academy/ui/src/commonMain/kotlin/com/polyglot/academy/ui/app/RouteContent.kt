@@ -59,6 +59,7 @@ fun RouteContent(route: Route) {
         Route.Review -> ReviewScreen()
         Route.Mistakes -> MistakesScreen()
         Route.RetentionCheck -> com.polyglot.academy.ui.feature.practice.RetentionCheckScreen()
+        is Route.WeakSpot -> com.polyglot.academy.ui.feature.practice.WeakSpotScreen(route.topicKey)
         Route.Grammar -> GrammarListScreen()
         is Route.GrammarTopic -> GrammarTopicScreen(route.topicId)
         Route.Reading -> ReadingListScreen()
