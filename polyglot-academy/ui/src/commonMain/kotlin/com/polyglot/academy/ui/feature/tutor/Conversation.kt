@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material3.AlertDialog
@@ -233,6 +234,7 @@ private fun EngineHeader(state: ConversationState, controller: ConversationContr
                 s[K.valueOf("CONV_NOTICE_${n.name}")], action = s[K.CLOSE], onAction = controller::dismissNotice)
         }
         (state.voice as? VoiceState.Failed)?.let { f -> Banner(BannerKind.WARNING, Labels.speechError(s, f.kind), action = s[K.CLOSE], onAction = controller::dismissError) }
+        if (state.holdCorrections) Banner(BannerKind.INFO, s[K.CONV_TALKING_FREELY], action = s[K.CONV_SHOW_CORRECTIONS_NOW], onAction = controller::toggleHoldCorrections)
     }
 }
 
@@ -244,7 +246,7 @@ private fun Transcript(state: ConversationState, controller: ConversationControl
     LaunchedEffect(state.turns.size) { if (state.turns.isNotEmpty()) listState.animateScrollToItem(state.turns.size) }
     LazyColumn(modifier.fillMaxWidth(), state = listState, contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         items(state.turns, key = { it.id }) { turn ->
-            if (turn.speaker == Speaker.LEARNER) LearnerBubble(turn, lang) else TutorBubble(turn, state, controller, lang) { saveTarget = turn }
+            if (turn.speaker == Speaker.LEARNER) LearnerBubble(turn, lang, state.holdCorrections) else TutorBubble(turn, state, controller, lang) { saveTarget = turn }
         }
         item {
             val engine = state.engine
@@ -270,7 +272,8 @@ private fun TutorBubble(turn: ConversationTurn, state: ConversationState, contro
             Text(state.tutor.name, style = MaterialTheme.typography.labelMedium, color = c.primary)
             LearningText(turn.text, lang, style = MaterialTheme.typography.bodyLarge)
             if (state.showTranslations) turn.translation?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = c.textSecondary) }
-            turn.alternatives.forEach { Text(s.f(K.CONV_EXAMPLE, it), style = MaterialTheme.typography.bodySmall, color = c.info) }
+            // More natural phrasings are a kind of correction, so they wait too while the learner talks freely.
+            if (!state.holdCorrections) turn.alternatives.forEach { Text(s.f(K.CONV_EXAMPLE, it), style = MaterialTheme.typography.bodySmall, color = c.info) }
             if (turn.vocabularyNotes.isNotEmpty()) {
                 Text(s[K.CONV_VOCAB], style = MaterialTheme.typography.labelMedium, color = c.textSecondary)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { turn.vocabularyNotes.forEach { Pill(it) } }
@@ -285,7 +288,7 @@ private fun TutorBubble(turn: ConversationTurn, state: ConversationState, contro
 }
 
 @Composable
-private fun LearnerBubble(turn: ConversationTurn, lang: LanguageCode) {
+private fun LearnerBubble(turn: ConversationTurn, lang: LanguageCode, holdCorrections: Boolean) {
     val s = LocalStrings.current
     val c = PolyglotTheme.colors
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
@@ -296,7 +299,7 @@ private fun LearnerBubble(turn: ConversationTurn, lang: LanguageCode) {
         ) {
             Text(s[K.CONV_YOU] + if (turn.wasSpoken) " · ${s[K.CONV_SPOKEN]}" else "", style = MaterialTheme.typography.labelMedium, color = c.onPrimaryContainer)
             LearningText(turn.text, lang, style = MaterialTheme.typography.bodyLarge, color = c.onPrimaryContainer)
-            turn.corrections.forEach { cr -> CorrectionCard(cr, lang) }
+            if (!holdCorrections) turn.corrections.forEach { cr -> CorrectionCard(cr, lang) }
         }
     }
 }
@@ -370,6 +373,10 @@ private fun InputBar(state: ConversationState, controller: ConversationControlle
                 textStyle = MaterialTheme.typography.bodyLarge.copy(localeList = com.polyglot.academy.ui.designsystem.localeFor(com.polyglot.academy.core.model.Languages.of(lang).defaultVariant.localeTag)),
                 enabled = !state.isBusy,
             )
+            // Hear the sentence before sending it (REC-018).
+            if (text.isNotBlank() && state.ttsAvailable) IconButton(onClick = { controller.rehearse(text) }, enabled = !state.isBusy) {
+                Icon(Icons.AutoMirrored.Filled.VolumeUp, s[K.CONV_LISTEN_FIRST], tint = c.textSecondary)
+            }
             IconButton(onClick = { controller.sendText(text); text = "" }, enabled = text.isNotBlank() && !state.isBusy) {
                 Icon(Icons.AutoMirrored.Filled.Send, s[K.CONV_SEND], tint = if (text.isNotBlank()) c.primary else c.onDisabled)
             }
@@ -460,11 +467,13 @@ private fun SummaryView(state: ConversationState, lang: LanguageCode) {
             sum.unlockedAchievements.forEach { Banner(BannerKind.SUCCESS, s.f(K.SUMMARY_UNLOCKED, Labels.achievement(s, it))) }
             SectionHeader(s[K.CONV_SUMMARY_CORRECTIONS])
             if (sum.corrections.isEmpty()) Text(s[K.CONV_SUMMARY_NO_CORRECTIONS], color = c.textSecondary)
+            else Text(s[K.CONV_SUMMARY_RANKED], style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
             sum.corrections.forEach { cr ->
                 PolyCard {
                     LearningText(cr.original, lang, style = MaterialTheme.typography.bodyMedium, color = c.error)
                     LearningText(cr.corrected, lang, style = MaterialTheme.typography.bodyLarge, color = c.success)
                     if (cr.explanation.isNotBlank()) Text(cr.explanation, style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
+                    if (cr.isStylistic) Text(s[K.CONV_SUMMARY_OPTIONAL], style = MaterialTheme.typography.labelSmall, color = c.info)
                 }
             }
             val again = state.mission?.conversationKey ?: state.scenario?.id ?: state.topic?.let { ConversationController.TOPIC_PREFIX + it }

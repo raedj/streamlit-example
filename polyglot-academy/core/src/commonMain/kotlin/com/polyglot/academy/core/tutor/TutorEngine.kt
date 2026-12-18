@@ -57,6 +57,8 @@ data class TutorContext(
     val warmUp: List<String> = emptyList(),
     /** The learner's last turns suggest frustration or repeated errors. */
     val struggling: Boolean = false,
+    /** "Talk freely": the reply must not correct; errors go only to the corrections field, shown at the end (REC-018). */
+    val holdCorrections: Boolean = false,
 )
 
 /** Builds the system prompt sent to cloud/local models. Personality changes instructions, not just the name. */
@@ -85,7 +87,7 @@ object TutorPromptBuilder {
             appendLine("The learner is practising $target at an estimated CEFR level ${ctx.level.label} (an estimate, not a certified result).")
             appendLine(levelGuide)
             appendLine(correction)
-            appendLine(strategy)
+            if (ctx.holdCorrections) appendLine(HOLD_CORRECTIONS) else appendLine(strategy)
             appendLine("Distinguish real errors from optional stylistic alternatives and label alternatives as optional.")
             appendLine("If you are unsure whether something is correct, say so instead of guessing. Do not invent facts about the learner.")
             appendLine("Keep content suitable for a general audience.")
@@ -152,6 +154,11 @@ object TutorPromptBuilder {
             ctx.topic?.let { append("Topic (as the learner wrote it): \"$it\". Talk about it in $target.") }
         }.trimEnd()
     }
+
+    /** The learner chose to talk without interruptions; the app shows the corrections field only after the conversation. */
+    const val HOLD_CORRECTIONS = "The learner chose to talk freely: in your reply never mention, point out or ask about their mistakes, " +
+        "and do not ask them to repeat a sentence correctly. Reply only to what they mean. Still list their errors in the corrections field; " +
+        "the app shows them only after the conversation."
 
     /** Sent as the first user message so the AI opens the conversation itself (missions, chosen topics). */
     const val START_SIGNAL = "[start conversation]"

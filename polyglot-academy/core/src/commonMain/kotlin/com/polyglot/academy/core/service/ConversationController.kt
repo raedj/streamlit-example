@@ -97,6 +97,8 @@ data class ConversationState(
     val speakingWord: String? = null,
     /** The topic of a free conversation the learner chose, if any. */
     val topic: String? = null,
+    /** "Talk freely": corrections are kept for the summary and not shown during the conversation (REC-018). */
+    val holdCorrections: Boolean = false,
 ) {
     /** Free conversation (no scenario or mission) without an AI tutor: the offline partner can only follow a short script. */
     val freeTalkNeedsAi: Boolean get() = scenario == null && mission == null && engine is TutorEngineMode.Offline
@@ -173,7 +175,7 @@ class ConversationController(
         val recognition = recognizer.availability(localeTag)
         val tts = synthesizer.isLanguageAvailable(localeTag)
         _state.update {
-            it.copy(engine = engine, recognitionAvailable = recognition, ttsAvailable = tts, showTranslations = settings.showTranslationsByDefault,
+            it.copy(engine = engine, recognitionAvailable = recognition, ttsAvailable = tts, showTranslations = settings.showTranslationsByDefault, holdCorrections = profile.talkFreely,
                 speechRate = settings.speech.speechRate * Languages.of(language).defaultSpeechRate, hint = offline.currentHint().takeIf { engine is TutorEngineMode.Offline })
         }
         conversations.upsertConversation(Conversation(_state.value.conversationId, language, tutor.id, conversationKey, clock.nowMillis()))
@@ -225,6 +227,15 @@ class ConversationController(
     }
 
     fun toggleTranslations() = _state.update { it.copy(showTranslations = !it.showTranslations) }
+    /** Turns "talk freely" on or off for this conversation only; held corrections appear again when it is off. */
+    fun toggleHoldCorrections() = _state.update { it.copy(holdCorrections = !it.holdCorrections) }
+
+    /** Reads the learner's draft aloud before it is sent, so they can hear it first (REC-018). */
+    fun rehearse(text: String) {
+        val trimmed = text.trim()
+        if (trimmed.isEmpty()) return
+        speak(ConversationTurn(DRAFT_TURN_ID, _state.value.conversationId, Speaker.LEARNER, trimmed, createdAtMillis = clock.nowMillis()))
+    }
     fun dismissNotice() = _state.update { it.copy(notice = null) }
     fun dismissError() = dispatch(VoiceEvent.DismissError)
     fun setSpeechRate(rate: Float) = _state.update { it.copy(speechRate = rate.coerceIn(0.5f, 1.5f)) }
@@ -268,7 +279,7 @@ class ConversationController(
             recurringDifficulties = memory.recurringErrors, coachTrack = profile.coachTrack,
             askTrack = profile.coachTrack == null && scenario == null && mission == null,
             warmUp = if (warmUpPending && scenario == null) memory.warmUp else emptyList(),
-            struggling = CoachProtocol.isStruggling(learnerTurns))
+            struggling = CoachProtocol.isStruggling(learnerTurns), holdCorrections = s.holdCorrections)
         // A model on the phone gets the short prompt and less history (it reads every token on the phone's CPU).
         val onDevice = (s.engine as? TutorEngineMode.Ai)?.provider == com.polyglot.academy.core.ai.ProviderId.ON_DEVICE
         val turns = TutorPromptBuilder.history(s.turns.filter { it.speaker != Speaker.SYSTEM }.map { (it.speaker == Speaker.LEARNER) to it.text }, maxTurns = if (onDevice) 6 else 16)
@@ -392,7 +403,8 @@ class ConversationController(
         val unlocked = achievements.evaluateConversation(learner)
         dispatch(VoiceEvent.Finish)
         _state.update {
-            it.copy(summary = ConversationSummary(learner, s.turns.count { t -> t.speaker == Speaker.TUTOR }, s.turns.flatMap { t -> t.corrections },
+            it.copy(summary = ConversationSummary(learner, s.turns.count { t -> t.speaker == Speaker.TUTOR },
+                com.polyglot.academy.core.model.CorrectionRanking.ranked(s.turns.flatMap { t -> t.corrections }),
                 s.savedPhraseCount, scenarioCompleted = this@ConversationController::offline.isInitialized && offline.isFinished, durationSeconds = duration, unlockedAchievements = unlocked,
                 missionResult = missionResult))
         }
@@ -401,5 +413,7 @@ class ConversationController(
     companion object {
         /** Stored as the conversation key of a chosen-topic conversation. */
         const val TOPIC_PREFIX = "topic:"
+        /** The id the voice state uses while the learner's unsent draft is read aloud. */
+        const val DRAFT_TURN_ID = "draft"
     }
 }

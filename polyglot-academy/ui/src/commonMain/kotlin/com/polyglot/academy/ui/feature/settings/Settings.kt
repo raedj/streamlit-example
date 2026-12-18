@@ -230,6 +230,7 @@ private fun LearningPage() {
     LearningStyle.entries.forEach { st -> ChoiceCard(Labels.style(s, st), p.learningStyle == st, onClick = { up { it.copy(learningStyle = st) } }, subtitle = Labels.styleDesc(s, st)) }
     SectionHeader(s[K.TUTOR_CORRECTION_LEVEL])
     CorrectionIntensity.entries.forEach { ci -> ChoiceCard(Labels.correction(s, ci), p.correctionIntensity == ci, onClick = { up { it.copy(correctionIntensity = ci) } }, subtitle = Labels.correctionDesc(s, ci)) }
+    PolyCard(contentPadding = 0.dp) { SwitchRow(s[K.TALK_FREELY], p.talkFreely, { v -> up { it.copy(talkFreely = v) } }, subtitle = s[K.TALK_FREELY_SUB]) }
     PolyCard(contentPadding = 0.dp) { SwitchRow(s[K.SET_RELAX_IN_PLAN], p.includeRelaxation, { v -> up { it.copy(includeRelaxation = v) } }) }
     PolyCard(contentPadding = 0.dp) { SwitchRow(s[K.SET_SHOW_POINTS], p.showPointsAndStreak, { v -> up { it.copy(showPointsAndStreak = v) } }, subtitle = s[K.SET_SHOW_POINTS_SUB]) }
 }

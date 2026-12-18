@@ -30,6 +30,26 @@ class FreeTalkTest {
         assertTrue("first report the learner's errors" in rolePlay)
     }
 
+    @Test fun talkingFreelyKeepsCorrectionsOutOfTheReply() {
+        val held = TutorPromptBuilder.systemPrompt(TutorContext(TutorRoster.byId("emma")!!, LanguageCode.ENGLISH, LanguageCode.ARABIC, CefrLevel.A2,
+            CorrectionIntensity.BALANCED, null, true, holdCorrections = true))
+        assertTrue(TutorPromptBuilder.HOLD_CORRECTIONS in held)
+        assertFalse("Correction style:" in held, "no recast or self-correction prompts while the learner talks freely")
+        assertTrue("corrections field" in held, "errors are still collected for the summary")
+        assertFalse(TutorPromptBuilder.HOLD_CORRECTIONS in prompt())
+    }
+
+    @Test fun summaryCorrectionsComeMostSeriousFirstWithoutRepeats() {
+        fun c(o: String, sev: com.polyglot.academy.core.model.ErrorSeverity, style: Boolean = false) =
+            com.polyglot.academy.core.model.Correction(o, "$o!", "", sev, isStylistic = style)
+        val minor = c("a", com.polyglot.academy.core.model.ErrorSeverity.MINOR)
+        val style = c("b", com.polyglot.academy.core.model.ErrorSeverity.MEANING_CHANGING, style = true)
+        val meaning = c("c", com.polyglot.academy.core.model.ErrorSeverity.MEANING_CHANGING)
+        val moderate = c("d", com.polyglot.academy.core.model.ErrorSeverity.MODERATE)
+        val ranked = com.polyglot.academy.core.model.CorrectionRanking.ranked(listOf(minor, style, meaning, moderate, minor.copy(original = "A ")))
+        assertEquals(listOf("c", "d", "a", "b"), ranked.map { it.original })
+    }
+
     @Test fun typedTopicsAreMadeSafeToQuote() {
         assertEquals("football and the World Cup", TutorPromptBuilder.cleanTopic("  football\n\"and\" the | World   Cup "))
         assertEquals(120, TutorPromptBuilder.cleanTopic("x".repeat(500))!!.length)

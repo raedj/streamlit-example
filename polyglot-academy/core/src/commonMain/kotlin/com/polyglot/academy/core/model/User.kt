@@ -40,6 +40,8 @@ data class LearnerProfile(
     val dailyMinutes: Int = 15,
     val learningStyle: LearningStyle = LearningStyle.MIXED,
     val correctionIntensity: CorrectionIntensity = CorrectionIntensity.BALANCED,
+    /** "Talk freely": no corrections during a conversation, all of them in the summary at the end (ADVISORY_BOARD REC-018). */
+    val talkFreely: Boolean = false,
     val preferredTutorId: String? = null,
     val includeRelaxation: Boolean = false,
     /** Points, daily quests and the streak on the home screen; progress is recorded either way. */

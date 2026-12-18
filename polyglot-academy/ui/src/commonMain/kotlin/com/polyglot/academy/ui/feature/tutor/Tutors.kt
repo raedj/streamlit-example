@@ -176,6 +176,11 @@ fun TutorDetailScreen(tutorId: String) {
             }, subtitle = Labels.correctionDesc(s, ci))
         }
         PolyCard(contentPadding = 0.dp) {
+            SwitchRow(s[K.TALK_FREELY], app.profile.talkFreely, { v ->
+                scope.launch { app.services.store.updateProfile { it.copy(talkFreely = v) } }
+            }, subtitle = s[K.TALK_FREELY_SUB])
+        }
+        PolyCard(contentPadding = 0.dp) {
             SwitchRow(s[K.TUTOR_SHOW_TRANSLATIONS], app.settings.showTranslationsByDefault, { v ->
                 scope.launch { app.services.store.updateSettings { it.copy(showTranslationsByDefault = v) } }
             })

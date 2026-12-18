@@ -647,6 +647,20 @@ class UiFlowTest {
         waitForText("Sure. Would you like anything to eat?")
     }
 
+    @Test fun talkingFreelyHoldsCorrectionsUntilTheLearnerAsks() = runDesktopComposeUiTest(800, 1700) {
+        val app = TestApp(); app.profile()
+        runBlocking { app.store.updateProfile { it.copy(talkFreely = true) } }
+        setContent { AppUnderTest(app, listOf(Route.TabRoot(Tab.HOME), Route.Conversation("emma", "en_s_cafe"))) }
+        waitForText("Talking freely: corrections wait until the end.")
+        // Close to the model answer, so the offline partner adds an optional alternative.
+        onNode(hasSetTextAction()).performTextInput("I want a coffee please")
+        onNode(androidx.compose.ui.test.hasContentDescription("Send")).performClick()
+        waitForText("Sure. Would you like anything to eat?")
+        assertTrue(onAllNodesWithText("Optional alternative").fetchSemanticsNodes().isEmpty(), "held during the conversation")
+        onNodeWithText("Show corrections").performClick()
+        waitForText("Optional alternative")
+    }
+
     @Test fun enablingCloudAiRequiresConsent() = runDesktopComposeUiTest(800, 1700) {
         val app = TestApp(); app.profile()
         setContent { AppUnderTest(app, listOf(Route.TabRoot(Tab.ME), Route.SettingsPage(SettingsSection.PRIVACY))) }

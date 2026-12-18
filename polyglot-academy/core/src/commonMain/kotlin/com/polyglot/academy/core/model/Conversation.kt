@@ -25,6 +25,13 @@ data class Correction(
 @Serializable
 enum class Register { FORMAL, INFORMAL, NEUTRAL }
 
+/** Orders a conversation's corrections for its summary: most serious first, real errors before stylistic ones, no repeats. */
+object CorrectionRanking {
+    fun ranked(corrections: List<Correction>): List<Correction> =
+        corrections.distinctBy { it.original.trim().lowercase() to it.corrected.trim().lowercase() }
+            .sortedWith(compareBy<Correction> { it.isStylistic }.thenByDescending { it.severity.ordinal })
+}
+
 @Serializable
 data class ConversationTurn(
     val id: String,
