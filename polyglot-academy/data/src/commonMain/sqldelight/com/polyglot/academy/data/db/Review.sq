@@ -10,7 +10,9 @@ CREATE TABLE review_state (
     last_reviewed_at INTEGER,
     due_at INTEGER NOT NULL,
     total_reviews INTEGER NOT NULL,
-    correct_reviews INTEGER NOT NULL
+    correct_reviews INTEGER NOT NULL,
+    stability REAL,
+    difficulty REAL
 );
 CREATE INDEX review_state_lang_due ON review_state(language, due_at);
 
@@ -27,7 +29,7 @@ CREATE TABLE review_log (
 CREATE INDEX review_log_item ON review_log(item_id);
 
 upsertState:
-INSERT OR REPLACE INTO review_state VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+INSERT OR REPLACE INTO review_state VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 stateFor:
 SELECT * FROM review_state WHERE item_id = ?;
@@ -43,6 +45,9 @@ INSERT INTO review_log(item_id, language, reviewed_at, rating, previous_interval
 
 firstReviews:
 SELECT item_id, MIN(reviewed_at) AS first_at FROM review_log WHERE language = ? GROUP BY item_id;
+
+logsForLanguage:
+SELECT * FROM review_log WHERE language = ? ORDER BY reviewed_at, id;
 
 logCount:
 SELECT COUNT(*) FROM review_log WHERE language = ?;

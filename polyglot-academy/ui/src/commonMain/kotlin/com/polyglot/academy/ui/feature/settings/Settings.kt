@@ -234,6 +234,31 @@ private fun LearningPage() {
     PolyCard(contentPadding = 0.dp) { SwitchRow(s[K.SET_IMMERSION], p.immersion, { v -> up { it.copy(immersion = v) } }, subtitle = s[K.SET_IMMERSION_SUB]) }
     PolyCard(contentPadding = 0.dp) { SwitchRow(s[K.SET_RELAX_IN_PLAN], p.includeRelaxation, { v -> up { it.copy(includeRelaxation = v) } }) }
     PolyCard(contentPadding = 0.dp) { SwitchRow(s[K.SET_SHOW_POINTS], p.showPointsAndStreak, { v -> up { it.copy(showPointsAndStreak = v) } }, subtitle = s[K.SET_SHOW_POINTS_SUB]) }
+    ReviewAlgorithmChoice()
+}
+
+/** SM-2 or FSRS for review intervals, with how well each predicted this learner's own answers (ADVISORY_BOARD REC-006). */
+@Composable
+private fun ReviewAlgorithmChoice() {
+    val app = LocalApp.current
+    val s = LocalStrings.current
+    val c = PolyglotTheme.colors
+    val update = updateSettings()
+    val lang = app.profile.activeLearningLanguage
+    var cmp by remember { mutableStateOf<com.polyglot.academy.core.srs.AlgorithmComparison?>(null) }
+    LaunchedEffect(lang) { cmp = lang?.let { app.services.reviews.compareAlgorithms(it) } }
+    SectionHeader(s[K.SRS_TITLE])
+    Text(s[K.SRS_BODY], style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
+    ChipGroup(com.polyglot.academy.core.srs.ReviewAlgorithm.entries, setOf(app.settings.reviewAlgorithm), { a ->
+        s[if (a == com.polyglot.academy.core.srs.ReviewAlgorithm.SM2) K.SRS_SM2 else K.SRS_FSRS]
+    }, { a -> update { it.copy(reviewAlgorithm = a) } })
+    cmp?.let { r ->
+        val pct = { v: Double -> ((v * 1000).toInt() / 1000.0).toString() }
+        Text(when {
+            !r.enough -> s.f(K.SRS_COMPARE_WAIT, r.reviews, com.polyglot.academy.core.srs.AlgorithmComparison.MIN_REVIEWS)
+            else -> s.f(K.SRS_COMPARE, r.reviews, pct(r.sm2LogLoss), pct(r.fsrsLogLoss)) + " " + s[if (r.fsrsBetter) K.SRS_COMPARE_FSRS else K.SRS_COMPARE_SM2]
+        }, style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
+    }
 }
 
 @Composable

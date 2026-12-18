@@ -75,7 +75,7 @@ class AppServices(
     val scheduler = SpacedRepetitionScheduler()
     val achievements = AchievementService(store, store, clock)
     val study = StudyService(store, store, achievements, scheduler, clock, ids)
-    val reviews = ReviewService(store, store, scheduler, achievements, clock)
+    val reviews = ReviewService(store, store, scheduler, achievements, clock) { store.currentSettings().reviewAlgorithm }
     val retention = RetentionService(store, store, reviews, scheduler, clock)
     val weakness = WeaknessService(store, store, clock)
     val wordLevels = WordLevelService(store, store, scheduler, clock, ids)

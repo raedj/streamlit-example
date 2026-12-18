@@ -35,7 +35,13 @@ class ReviewService(
     private val scheduler: SpacedRepetitionScheduler,
     private val achievements: AchievementService,
     private val clock: TimeSource,
+    /** The algorithm the learner chose (REC-006); read at each review. */
+    private val algorithm: suspend () -> com.polyglot.academy.core.srs.ReviewAlgorithm = { com.polyglot.academy.core.srs.ReviewAlgorithm.SM2 },
 ) {
+    /** How well SM-2 and FSRS predicted this learner's answers in [language], from the saved review log. */
+    suspend fun compareAlgorithms(language: LanguageCode): com.polyglot.academy.core.srs.AlgorithmComparison =
+        com.polyglot.academy.core.srs.AlgorithmComparer.compare(reviews.logs(language), scheduler)
+
     suspend fun resolve(language: LanguageCode): Map<String, VocabularyItem> {
         val builtIn = Curriculum.of(language).vocabularyById
         val user = vocabulary.userVocabulary(language).first().associateBy { it.id }
@@ -78,7 +84,7 @@ class ReviewService(
     }
 
     suspend fun rate(card: ReviewCard, rating: RecallRating, responseMillis: Long?): Pair<ReviewState, List<String>> {
-        val r = scheduler.review(card.state, rating, clock.nowMillis(), responseMillis)
+        val r = scheduler.review(card.state, rating, clock.nowMillis(), responseMillis, algorithm())
         reviews.save(r.state, r.log)
         return r.state to achievements.evaluateAfterReview(card.state.language)
     }

@@ -16,6 +16,9 @@ import kotlin.math.min
  * steps for new and lapsed items, as popularised by Anki. Parameters are documented in
  * docs/ARCHITECTURE_DECISIONS.md (ADR-006). Intervals are deterministic (no random fuzz) so
  * results are reproducible in tests.
+ *
+ * Every review also updates the item's FSRS memory ([Fsrs], ADVISORY_BOARD REC-006). With [ReviewAlgorithm.FSRS]
+ * the review intervals come from that memory instead; learning and relearning steps stay the same minutes.
  */
 class SpacedRepetitionScheduler(private val config: Config = Config()) {
 
@@ -40,19 +43,41 @@ class SpacedRepetitionScheduler(private val config: Config = Config()) {
     fun newState(itemId: String, language: com.polyglot.academy.core.model.LanguageCode, nowMillis: Long) =
         ReviewState(itemId = itemId, language = language, ease = config.startingEase, dueAtMillis = nowMillis)
 
-    fun review(state: ReviewState, rating: RecallRating, nowMillis: Long, responseMillis: Long? = null): Result {
+    fun review(state: ReviewState, rating: RecallRating, nowMillis: Long, responseMillis: Long? = null, algorithm: ReviewAlgorithm = ReviewAlgorithm.SM2): Result {
         val correct = rating != RecallRating.AGAIN
-        val next = when (state.phase) {
+        val sm2 = when (state.phase) {
             ReviewPhase.NEW, ReviewPhase.LEARNING -> learning(state, rating, nowMillis, config.learningStepsMinutes)
             ReviewPhase.RELEARNING -> relearning(state, rating, nowMillis)
             ReviewPhase.REVIEW -> reviewPhase(state, rating, nowMillis)
-        }.copy(
+        }
+        val memory = nextMemory(state, rating, nowMillis)
+        val scheduled = if (algorithm == ReviewAlgorithm.FSRS && (state.phase == ReviewPhase.REVIEW || sm2.phase == ReviewPhase.REVIEW && state.phase != ReviewPhase.RELEARNING)) {
+            // Graduating, or a review: the interval comes from the memory. After a lapse it is kept for when relearning ends.
+            val days = (Fsrs.intervalDays(memory.stability, config.targetRetention)).let { kotlin.math.round(it) }.coerceIn(1.0, config.maxIntervalDays)
+            sm2.copy(intervalDays = days, dueAtMillis = if (sm2.phase == ReviewPhase.REVIEW) nowMillis + daysToMillis(days) else sm2.dueAtMillis)
+        } else sm2
+        val next = scheduled.copy(
             lastReviewedAtMillis = nowMillis,
             totalReviews = state.totalReviews + 1,
             correctReviews = state.correctReviews + if (correct) 1 else 0,
+            stability = memory.stability,
+            difficulty = memory.difficulty,
         )
         val log = ReviewLog(state.itemId, nowMillis, rating, state.intervalDays, next.intervalDays, responseMillis)
         return Result(next, log)
+    }
+
+    /** FSRS memory after this review. Same-day steps leave it as it was; items from before FSRS start from their SM-2 state. */
+    private fun nextMemory(s: ReviewState, rating: RecallRating, now: Long): Memory {
+        val m = s.memory
+        val elapsed = s.lastReviewedAtMillis?.let { max(0.0, (now - it).toDouble() / MILLIS_PER_DAY) } ?: s.intervalDays
+        return when {
+            m == null && (s.phase == ReviewPhase.NEW || s.phase == ReviewPhase.LEARNING) -> Fsrs.initial(rating)
+            m == null && s.phase == ReviewPhase.REVIEW -> Fsrs.next(Fsrs.fromSm2(s.intervalDays, s.ease), rating, elapsed)
+            m == null -> Fsrs.fromSm2(s.intervalDays, s.ease)
+            s.phase == ReviewPhase.REVIEW -> Fsrs.next(m, rating, elapsed)
+            else -> m
+        }
     }
 
     private fun learning(s: ReviewState, rating: RecallRating, now: Long, steps: List<Long>): ReviewState = when (rating) {
@@ -145,6 +170,6 @@ class SpacedRepetitionScheduler(private val config: Config = Config()) {
     fun isDue(s: ReviewState, nowMillis: Long) = s.dueAtMillis <= nowMillis
 
     /** Preview of the next interval for each rating, for showing on rating buttons. */
-    fun preview(s: ReviewState, nowMillis: Long): Map<RecallRating, Long> =
-        RecallRating.entries.associateWith { review(s, it, nowMillis).state.dueAtMillis - nowMillis }
+    fun preview(s: ReviewState, nowMillis: Long, algorithm: ReviewAlgorithm = ReviewAlgorithm.SM2): Map<RecallRating, Long> =
+        RecallRating.entries.associateWith { review(s, it, nowMillis, algorithm = algorithm).state.dueAtMillis - nowMillis }
 }

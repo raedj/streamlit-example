@@ -91,3 +91,14 @@ There is at most one study reminder a day, at a time the learner chooses, and al
 be hidden in Settings. The patterns are in `MotivationRules` (uicore); `MotivationRulesTest`
 (uicore) checks every interface text and `ReminderTextRulesTest` (ui) the Android reminder texts. The full list is in `docs/MOTIVATION_RULES_AR.md`. Source:
 ADVISORY_BOARD REC-022.
+
+## ADR-015 FSRS next to SM-2, chosen by the learner
+**Decision:** `Fsrs` (core/srs) implements FSRS-4.5 from the formulas and default parameters published on the
+open-spaced-repetition wiki ("The Algorithm"); no code was copied and no optimiser is included, so the parameters
+are the published defaults, not fitted to the learner. Every review updates both the SM-2 state and the FSRS memory
+(stability and difficulty, two nullable columns added by migration 3), so the learner can switch in Settings either
+way without losing anything. Same-day learning and relearning steps keep their minutes and do not change the memory.
+Items reviewed before this version start from their SM-2 state (interval as stability, ease mapped to difficulty).
+SM-2 stays the default. `AlgorithmComparer` replays the learner's saved review log and scores both algorithms' recall
+predictions (log loss); Settings shows the result and suggests FSRS only after 500 scored reviews with a lower error.
+Retention estimates elsewhere still use the SM-2 model. Source: ADVISORY_BOARD REC-006.

@@ -219,6 +219,7 @@ class SqlStore(
     private fun mapState(s: com.polyglot.academy.data.db.Review_state) = ReviewState(
         s.item_id, LanguageCode.valueOf(s.language), ReviewPhase.valueOf(s.phase), s.ease, s.interval_days, s.learning_step.toInt(),
         s.repetitions.toInt(), s.lapses.toInt(), s.last_reviewed_at, s.due_at, s.total_reviews.toInt(), s.correct_reviews.toInt(),
+        s.stability, s.difficulty,
     )
 
     override fun states(language: LanguageCode): Flow<List<ReviewState>> =
@@ -230,9 +231,15 @@ class SqlStore(
         db.transaction {
             with(state) {
                 rq.upsertState(itemId, language.name, phase.name, ease, intervalDays, learningStep.toLong(), repetitions.toLong(), lapses.toLong(),
-                    lastReviewedAtMillis, dueAtMillis, totalReviews.toLong(), correctReviews.toLong())
+                    lastReviewedAtMillis, dueAtMillis, totalReviews.toLong(), correctReviews.toLong(), stability, difficulty)
             }
             log?.let { rq.insertLog(it.itemId, state.language.name, it.reviewedAtMillis, it.rating.name, it.previousIntervalDays, it.newIntervalDays, it.responseMillis) }
+        }
+    }
+
+    override suspend fun logs(language: LanguageCode): List<ReviewLog> = withContext(io) {
+        rq.logsForLanguage(language.name).executeAsList().map { l ->
+            ReviewLog(l.item_id, l.reviewed_at, RecallRating.valueOf(l.rating), l.previous_interval, l.new_interval, l.response_ms)
         }
     }
 
@@ -479,7 +486,7 @@ class SqlStore(
             if (stories.isNotEmpty()) kv.putValue(KEY_STORIES, storeJson.encodeToString(storyList, stories))
             lessons.forEach { with(it) { pq.upsertLessonProgress(lessonId, language.name, bestScore, completions.toLong(), lastCompletedAtMillis, resumeIndex.toLong()) } }
             reviews.forEach { with(it) {
-                rq.upsertState(itemId, language.name, phase.name, ease, intervalDays, learningStep.toLong(), repetitions.toLong(), lapses.toLong(), lastReviewedAtMillis, dueAtMillis, totalReviews.toLong(), correctReviews.toLong())
+                rq.upsertState(itemId, language.name, phase.name, ease, intervalDays, learningStep.toLong(), repetitions.toLong(), lapses.toLong(), lastReviewedAtMillis, dueAtMillis, totalReviews.toLong(), correctReviews.toLong(), stability, difficulty)
             } }
             logs.forEach { (l, lang) -> rq.insertLog(l.itemId, lang, l.reviewedAtMillis, l.rating.name, l.previousIntervalDays, l.newIntervalDays, l.responseMillis) }
             vocab.forEach { lq.upsertVocabulary(it.id, it.language.name, storeJson.encodeToString(VocabularyItem.serializer(), it), clock.nowMillis()) }

@@ -172,7 +172,7 @@ class SqlStoreTest {
         val row = db.libraryQueries.allBookmarks().executeAsList().single()
         assertEquals("en_l_cafe", row.reference_id)
         assertNull(row.label)
-        assertEquals(3L, PolyglotDatabase.Schema.version)
+        assertEquals(4L, PolyglotDatabase.Schema.version)
         driver.close()
         tmp.delete()
     }
@@ -193,6 +193,27 @@ class SqlStoreTest {
         assertEquals("hello", turn.text)
         assertNull(turn.speaking_ms)
         driver.close()
+        tmp.delete()
+    }
+
+    @Test fun migrationFromVersion3KeepsReviewsAndAddsFsrsMemory() = runBlocking<Unit> {
+        val snapshot = File("src/commonMain/sqldelight/databases/3.db")
+        assertTrue(snapshot.exists(), "missing v3 schema snapshot")
+        val tmp = Files.createTempFile("polyglot-v3", ".db").toFile()
+        snapshot.copyTo(tmp, overwrite = true)
+        val url = "jdbc:sqlite:${tmp.absolutePath}"
+        JdbcSqliteDriver(url, Properties()).use { raw ->
+            raw.execute(null, "INSERT INTO review_state VALUES ('w1','ENGLISH','REVIEW',2.3,6.0,0,3,1,100,200,5,4)", 0)
+            raw.execute(null, "INSERT INTO review_log(item_id, language, reviewed_at, rating, previous_interval, new_interval, response_ms) VALUES ('w1','ENGLISH',100,'GOOD',2.0,6.0,NULL)", 0)
+            raw.execute(null, "PRAGMA user_version = 3", 0)
+        }
+        val store = SqlStore(JdbcSqliteDriver(url, Properties(), PolyglotDatabase.Schema), Dispatchers.IO, TimeZone.UTC)
+        val st = store.state("w1")!!
+        assertEquals(6.0, st.intervalDays); assertEquals(2.3, st.ease); assertEquals(4, st.correctReviews)
+        assertNull(st.memory, "old items have no FSRS memory until their next review")
+        assertEquals(1, store.logs(com.polyglot.academy.core.model.LanguageCode.ENGLISH).size)
+        store.save(st.copy(stability = 7.5, difficulty = 4.0), null)
+        assertEquals(com.polyglot.academy.core.srs.Memory(7.5, 4.0), store.state("w1")!!.memory)
         tmp.delete()
     }
 }

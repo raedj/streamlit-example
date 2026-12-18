@@ -26,7 +26,13 @@ data class ReviewState(
     val dueAtMillis: Long = 0,
     val totalReviews: Int = 0,
     val correctReviews: Int = 0,
+    /** FSRS stability in days (REC-006); null until the item's first review under this version. */
+    val stability: Double? = null,
+    /** FSRS difficulty 1..10; null like [stability]. */
+    val difficulty: Double? = null,
 ) {
+    val memory: com.polyglot.academy.core.srs.Memory?
+        get() = if (stability != null && difficulty != null) com.polyglot.academy.core.srs.Memory(stability, difficulty) else null
     val isLeech: Boolean get() = lapses >= 6
     /** A sentence or grammar item rather than a word, so it does not count in word totals. */
     val isSentenceCard: Boolean get() = itemId.startsWith(SENTENCE_CARD_PREFIX)
