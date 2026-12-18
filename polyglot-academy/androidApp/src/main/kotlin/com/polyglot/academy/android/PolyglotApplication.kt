@@ -6,6 +6,7 @@ import com.polyglot.academy.core.service.AppEdition
 import com.polyglot.academy.core.service.AppServices
 import com.polyglot.academy.data.SqlStore
 import com.polyglot.academy.data.createAndroidDriver
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -19,10 +20,12 @@ class PolyglotApplication : Application() {
         private set
     lateinit var platform: AndroidPlatformServices
         private set
-    val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    // A failure in background work is recorded instead of taking the whole process down.
+    val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, e -> CrashFiles.record(this, e, fatal = false) })
 
     override fun onCreate() {
         super.onCreate()
+        CrashFiles.install(this)
         platform = AndroidPlatformServices(this)
         // Copies of audio and video kept for transcription do not outlive the process that picked them.
         java.io.File(cacheDir, "media").deleteRecursively()
@@ -40,6 +43,31 @@ class PolyglotApplication : Application() {
                 AutoSyncJob.schedule(this@PolyglotApplication, on, unmetered)
             }
         }
+    }
+}
+
+/** The crash journal file (ENG-04): in files/diagnostics/, which is outside the backup rules, and never uploaded. */
+object CrashFiles {
+    private fun file(c: android.content.Context) = java.io.File(java.io.File(c.filesDir, "diagnostics"), "crash-journal.txt")
+
+    @Synchronized
+    fun record(c: android.content.Context, e: Throwable, fatal: Boolean) {
+        runCatching {
+            val f = file(c)
+            f.parentFile?.mkdirs()
+            val entry = com.polyglot.academy.core.diagnostics.CrashJournal.entry(
+                System.currentTimeMillis(), "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", Thread.currentThread().name, fatal, e.stackTraceToString())
+            f.writeText(com.polyglot.academy.core.diagnostics.CrashJournal.append(if (f.exists()) f.readText() else null, entry))
+        }
+    }
+
+    fun read(c: android.content.Context): String? = runCatching { file(c).takeIf { it.exists() }?.readText()?.takeIf { it.isNotBlank() } }.getOrNull()
+    fun clear(c: android.content.Context) { file(c).delete() }
+
+    /** Records a crash, then lets Android handle it as before (the app still closes). */
+    fun install(c: android.content.Context) {
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { t, e -> record(c, e, fatal = true); previous?.uncaughtException(t, e) }
     }
 }
 

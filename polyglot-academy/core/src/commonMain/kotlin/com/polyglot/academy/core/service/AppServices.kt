@@ -57,6 +57,10 @@ interface PlatformServices {
     /** Raw microphone audio for pronunciation scoring and realtime voice. */
     val audioCapture: com.polyglot.academy.core.speech.AudioCapture get() = com.polyglot.academy.core.speech.NoAudioCapture
     val audioOutput: com.polyglot.academy.core.speech.AudioOutput get() = com.polyglot.academy.core.speech.NoAudioOutput
+
+    /** The local crash journal (keys removed), or null when nothing was recorded. It never leaves the device by itself. */
+    fun crashJournal(): String? = null
+    fun clearCrashJournal() {}
 }
 
 /** Manual dependency graph (see ADR-004). One instance per process. */
@@ -142,5 +146,6 @@ class AppServices(
         store.deleteAllData()
         platform.secrets.keys().forEach { platform.secrets.remove(it) }
         platform.scheduleReminder(false, 0, 0, emptySet())
+        platform.clearCrashJournal()
     }
 }

@@ -18,7 +18,10 @@ android {
         applicationId = "com.polyglot.academy"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
+        // Every build gets a higher version code (minutes since 2026-01-01 UTC), so a newer APK always installs over
+        // an older one and Android refuses to put an older build over newer data (ENG-03). -Ppolyglot.versionCode=N overrides it.
+        versionCode = providers.gradleProperty("polyglot.versionCode").orNull?.toInt()
+            ?: (System.currentTimeMillis() / 60_000L - 29_453_760L).toInt()
         versionName = "0.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Tesseract's native code is about 8 MB per ABI. 32-bit x86 exists only on old emulators, so it is

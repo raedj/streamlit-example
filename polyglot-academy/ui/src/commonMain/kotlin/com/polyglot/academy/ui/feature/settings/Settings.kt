@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.filled.Accessibility
+import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Lock
@@ -112,6 +113,15 @@ fun SettingsScreen() {
                 SettingsRow(s[K.SET_DATA], icon = Icons.Filled.Storage, onClick = { go(SettingsSection.DATA) })
                 SettingsRow(s[K.SET_PERMISSIONS], icon = Icons.Filled.VerifiedUser, onClick = { go(SettingsSection.PERMISSIONS) })
                 Divider()
+                // Shown only after the app recorded a crash or a background error (ENG-04): copying it is the learner's choice.
+                var crashJournal by remember { mutableStateOf<String?>(null) }
+                LaunchedEffect(Unit) { crashJournal = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { app.services.platform.crashJournal() } }
+                @Suppress("DEPRECATION") val clipboard = LocalClipboardManager.current
+                var copied by remember { mutableStateOf(false) }
+                crashJournal?.let { journal ->
+                    SettingsRow(s[K.SET_CRASH_REPORT], subtitle = if (copied) s[K.SET_CRASH_REPORT_COPIED] else s[K.SET_CRASH_REPORT_SUB], icon = Icons.Filled.BugReport,
+                        onClick = { clipboard.setText(AnnotatedString(journal)); copied = true })
+                }
                 SettingsRow(s[K.SET_HELP], icon = Icons.AutoMirrored.Filled.HelpOutline, onClick = { go(SettingsSection.HELP) })
                 SettingsRow(s[K.SET_ABOUT], icon = Icons.Filled.Info, onClick = { go(SettingsSection.ABOUT) })
                 Divider()
