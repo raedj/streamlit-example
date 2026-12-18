@@ -102,6 +102,16 @@ INSERT OR REPLACE INTO provider_config VALUES (?, ?);
 allProviderConfigs:
 SELECT * FROM provider_config;
 
+deleteAllNotes:
+DELETE FROM note;
+
+-- What a restore or sync replaces: the library tables an export contains (notes only when included).
+deleteExportedLibrary {
+    DELETE FROM user_vocabulary;
+    DELETE FROM saved_phrase;
+    DELETE FROM bookmark;
+}
+
 deleteAllLibrary {
     DELETE FROM user_vocabulary;
     DELETE FROM saved_phrase;

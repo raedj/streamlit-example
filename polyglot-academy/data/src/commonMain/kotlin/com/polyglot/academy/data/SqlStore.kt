@@ -76,7 +76,12 @@ const val EXPORT_FORMAT = "polyglot-academy-export"
 const val EXPORT_VERSION = 2
 private const val MAX_IMPORT_CHARS = 50_000_000
 
-internal val storeJson = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+// coerceInputValues: an enum value this version does not know (written by a newer build) falls back to that
+// field's default instead of failing the whole document.
+internal val storeJson = Json { ignoreUnknownKeys = true; encodeDefaults = true; coerceInputValues = true }
+
+/** Where a stored document that could not be read is copied before it is replaced, so it can still be recovered. */
+internal const val UNREADABLE_SUFFIX = ".unreadable"
 
 private fun Boolean.toLong() = if (this) 1L else 0L
 
@@ -112,15 +117,27 @@ class SqlStore(
     override suspend fun currentSettings(): AppSettings = withContext(io) {
         kv.getValue(KEY_SETTINGS).executeAsOneOrNull()?.let { decodeOr(it, AppSettings()) } ?: AppSettings()
     }
+    /**
+     * Reads a document that is about to be rewritten. If the stored text cannot be read, it is copied to
+     * `<key>.unreadable` (once) before the defaults are written over it, so a bad upgrade never destroys it silently.
+     */
+    private inline fun <reified T> readForUpdate(key: String, fallback: T): T {
+        val raw = kv.getValue(key).executeAsOneOrNull() ?: return fallback
+        return runCatching { storeJson.decodeFromString<T>(raw) }.getOrElse {
+            if (kv.getValue(key + UNREADABLE_SUFFIX).executeAsOneOrNull() == null) kv.putValue(key + UNREADABLE_SUFFIX, raw)
+            fallback
+        }
+    }
+
     override suspend fun updateProfile(transform: (LearnerProfile) -> LearnerProfile) = withContext(io) {
         db.transaction {
-            val cur = kv.getValue(KEY_PROFILE).executeAsOneOrNull()?.let { decodeOr(it, LearnerProfile()) } ?: LearnerProfile()
+            val cur = readForUpdate(KEY_PROFILE, LearnerProfile())
             kv.putValue(KEY_PROFILE, storeJson.encodeToString(LearnerProfile.serializer(), transform(cur)))
         }
     }
     override suspend fun updateSettings(transform: (AppSettings) -> AppSettings) = withContext(io) {
         db.transaction {
-            val cur = kv.getValue(KEY_SETTINGS).executeAsOneOrNull()?.let { decodeOr(it, AppSettings()) } ?: AppSettings()
+            val cur = readForUpdate(KEY_SETTINGS, AppSettings())
             kv.putValue(KEY_SETTINGS, storeJson.encodeToString(AppSettings.serializer(), transform(cur)))
         }
     }
@@ -479,7 +496,12 @@ class SqlStore(
             }.getOrNull()
         }.also { counts["reviewLogs"] = it.size }
         db.transaction {
-            pq.deleteAllProgress(); rq.deleteAllReviews(); lq.deleteAllLibrary(); cq.deleteAllConversations(); kv.deleteAllValues()
+            // Replace only what an export can contain. AI provider settings and imported materials are never
+            // exported, and conversations or notes are kept when the file was made without them.
+            pq.deleteAllProgress(); rq.deleteAllReviews(); lq.deleteExportedLibrary()
+            if ("conversations" in root) cq.deleteAllConversations()
+            if ("notes" in root) lq.deleteAllNotes()
+            kv.deleteValue(KEY_PROFILE); kv.deleteValue(KEY_SETTINGS); kv.deleteValue(KEY_STORIES)
             profile?.let { kv.putValue(KEY_PROFILE, storeJson.encodeToString(LearnerProfile.serializer(), it)) }
             val restoredSettings = (settings ?: AppSettings()).let { it.copy(privacy = it.privacy.copy(cloudAiEnabled = false, consentVersionAccepted = 0)) }
             kv.putValue(KEY_SETTINGS, storeJson.encodeToString(AppSettings.serializer(), restoredSettings))

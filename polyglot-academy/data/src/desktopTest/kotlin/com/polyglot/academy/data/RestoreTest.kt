@@ -88,8 +88,26 @@ class RestoreTest {
         val privacy = b.settings.first().privacy
         assertFalse(privacy.cloudAiEnabled)
         assertEquals(0, privacy.consentVersionAccepted)
-        assertTrue(b.notes().first().isEmpty())
-        assertTrue(b.conversations(LanguageCode.SPANISH).first().isEmpty())
+        // The file was made without notes or conversations, so the learner's own are kept (they used to be wiped).
+        assertEquals(listOf("old"), b.notes().first().map { it.id })
+    }
+
+    @Test fun restoreAndSyncKeepWhatAnExportNeverContains() = runBlocking<Unit> {
+        val a = store().apply { fill() }
+        val b = store()
+        b.save(com.polyglot.academy.core.ai.ProviderConfig(com.polyglot.academy.core.ai.ProviderId.OPENAI, enabled = true))
+        b.upsertMaterial(com.polyglot.academy.core.model.ImportedMaterial("m1", LanguageCode.SPANISH, "Menu", com.polyglot.academy.core.model.MaterialType.TEXT,
+            "text/plain", 10, 1, com.polyglot.academy.core.model.MaterialStatus.READY_FOR_REVIEW))
+        b.upsertNote(Note("mine", null, "Kept unless the file has notes", "", 1, 1))
+        b.importJson(a.exportJson(includeConversations = false, includeNotes = false))
+        assertTrue(b.current().getValue(com.polyglot.academy.core.ai.ProviderId.OPENAI).enabled, "AI provider settings are never exported, so they stay")
+        assertEquals(listOf("m1"), b.materials(null).first().map { it.id })
+        assertEquals(listOf("mine"), b.notes().first().map { it.id })
+        // A file that does carry notes and conversations replaces them.
+        b.importJson(a.exportJson(includeConversations = true, includeNotes = true))
+        assertEquals(a.notes().first(), b.notes().first())
+        assertEquals(a.conversations(LanguageCode.SPANISH).first(), b.conversations(LanguageCode.SPANISH).first())
+        assertEquals(listOf("m1"), b.materials(null).first().map { it.id })
     }
 
     @Test fun invalidFilesAreRejectedWithoutTouchingData() = runBlocking<Unit> {

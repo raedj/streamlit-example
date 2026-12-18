@@ -44,6 +44,23 @@ import kotlin.test.assertTrue
 class SqlStoreTest {
     private fun store() = SqlStore(createJvmDriver(), Dispatchers.IO, TimeZone.UTC)
 
+    @Test fun settingsFromANewerBuildOrADamagedRecordAreNeverSilentlyWiped() = runBlocking<Unit> {
+        val s = store()
+        s.updateSettings { it.copy(privacy = it.privacy.copy(cloudAiEnabled = true, consentVersionAccepted = 3)) }
+        // A newer build wrote an enum value this one does not know: only that field falls back to its default.
+        val raw = s.db.storeQueries.getValue("settings").executeAsOne()
+        val newer = raw.replace("\"reviewAlgorithm\":\"SM2\"", "\"reviewAlgorithm\":\"FUTURE_ALGO\"")
+        assertTrue(newer != raw, "test setup: the stored settings should name the review algorithm")
+        s.db.storeQueries.putValue("settings", newer)
+        s.updateSettings { it }
+        assertTrue(s.currentSettings().privacy.cloudAiEnabled)
+        assertEquals(3, s.currentSettings().privacy.consentVersionAccepted)
+        // A record that cannot be read at all is copied aside before anything is written over it.
+        s.db.storeQueries.putValue("settings", "{not json")
+        s.updateSettings { it }
+        assertEquals("{not json", s.db.storeQueries.getValue("settings$UNREADABLE_SUFFIX").executeAsOne())
+    }
+
     @Test fun profileAndSettingsDefaultsAndUpdates() = runBlocking<Unit> {
         val s = store()
         assertFalse(s.currentProfile().onboardingCompleted)

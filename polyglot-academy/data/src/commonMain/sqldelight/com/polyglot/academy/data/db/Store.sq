@@ -10,5 +10,8 @@ SELECT value FROM kv_store WHERE key = ?;
 putValue:
 INSERT OR REPLACE INTO kv_store(key, value) VALUES (?, ?);
 
+deleteValue:
+DELETE FROM kv_store WHERE key = ?;
+
 deleteAllValues:
 DELETE FROM kv_store;
