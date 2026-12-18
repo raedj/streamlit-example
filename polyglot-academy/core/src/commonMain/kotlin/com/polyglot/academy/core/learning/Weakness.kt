@@ -2,6 +2,7 @@ package com.polyglot.academy.core.learning
 
 import com.polyglot.academy.core.content.LanguageCurriculum
 import com.polyglot.academy.core.model.Exercise
+import com.polyglot.academy.core.model.ExerciseAttempt
 import com.polyglot.academy.core.model.Gloss
 import com.polyglot.academy.core.model.Lesson
 import com.polyglot.academy.core.model.Mistake
@@ -75,5 +76,46 @@ object Weakness {
         }
         val unique = all.distinctBy { it.id }
         return (unique.filter { it.id in wrongIds } + unique.filter { it.id !in wrongIds }).take(SESSION)
+    }
+}
+
+/** How often the learner answered one topic right in the report window. */
+data class TopicScore(val key: String, val title: Gloss, val attempts: Int, val correct: Int) {
+    val accuracy: Double get() = if (attempts == 0) 0.0 else correct.toDouble() / attempts
+}
+
+data class ReportCard(val strongest: List<TopicScore>, val weakest: List<TopicScore>)
+
+/**
+ * The strengths and weaknesses card on the progress screen (ADVISORY_BOARD REC-021): the learner's best and
+ * worst grammar topics (and Mandarin tones) by share of right answers in the last [WINDOW_DAYS] days. Topics are
+ * grouped as in [Weakness]; a topic needs [MIN_ATTEMPTS] answers to be judged, so one slip does not make it weak.
+ */
+object TopicReport {
+    const val WINDOW_DAYS = 28
+    const val MIN_ATTEMPTS = 5
+    const val STRONG_AT = 0.85
+    const val WEAK_BELOW = 0.7
+    const val SHOWN = 3
+
+    fun scores(attempts: List<ExerciseAttempt>, curriculum: LanguageCurriculum, now: Long): List<TopicScore> {
+        val index = Weakness.index(curriculum)
+        val since = now - WINDOW_DAYS * MILLIS_PER_DAY
+        return attempts.filter { it.language == curriculum.language && it.answeredAtMillis in since..now }
+            .mapNotNull { a -> Weakness.topicOf(a.exerciseId, index)?.let { it to a } }
+            .groupBy({ it.first }, { it.second })
+            .mapNotNull { (key, list) ->
+                val title = if (key == Weakness.TONES) Weakness.TONES_TITLE else curriculum.grammarById[key.removePrefix("g:")]?.title
+                title?.let { TopicScore(key, it, list.size, list.count { a -> a.correct }) }
+            }
+            .filter { it.attempts >= MIN_ATTEMPTS }
+    }
+
+    fun card(attempts: List<ExerciseAttempt>, curriculum: LanguageCurriculum, now: Long): ReportCard {
+        val all = scores(attempts, curriculum, now)
+        return ReportCard(
+            strongest = all.filter { it.accuracy >= STRONG_AT }.sortedWith(compareByDescending<TopicScore> { it.accuracy }.thenByDescending { it.attempts }.thenBy { it.key }).take(SHOWN),
+            weakest = all.filter { it.accuracy < WEAK_BELOW }.sortedWith(compareBy<TopicScore> { it.accuracy }.thenByDescending { it.attempts }.thenBy { it.key }).take(SHOWN),
+        )
     }
 }

@@ -336,6 +336,26 @@ class UiFlowTest {
         onNodeWithText("Read the rule first").assertExists()
     }
 
+    @Test fun theProgressPageNamesTheWeakestTopicAndOpensItsPractice() = runDesktopComposeUiTest(800, 1700) {
+        // No seeded activity, so the topic's six answers are the only ones.
+        val app = TestApp(); app.profile()
+        val en = LanguageCode.ENGLISH
+        val lesson = com.polyglot.academy.core.content.Curriculum.of(en).lessons
+            .first { l -> l.grammarTopicId != null && l.exercises.count(com.polyglot.academy.core.learning.Weakness::practisesGrammar) >= 3 }
+        val title = com.polyglot.academy.core.content.Curriculum.of(en).grammarById.getValue(lesson.grammarTopicId!!).title.en
+        runBlocking {
+            lesson.exercises.filter(com.polyglot.academy.core.learning.Weakness::practisesGrammar).take(3).forEach { e ->
+                repeat(2) { app.services.study.recordExercise(en, lesson.id, e, com.polyglot.academy.core.service.ExerciseOutcome(false, 0.0, "x"), "wrong", 1_000, 0, "p") }
+            }
+        }
+        setContent { AppUnderTest(app, listOf(Route.TabRoot(Tab.ME), Route.Progress)) }
+        waitForText("Strengths and weak points", timeout = 30_000)
+        onNodeWithText("Needs work").assertExists()
+        onNodeWithText("$title: 0% (0 of 6)").assertExists()
+        onNodeWithText("Practise: $title").performScrollTo().performClick()
+        waitForText("Exercise 1 of", substring = true)
+    }
+
     @Test fun aWeeklyRetentionCheckIsMeasuredAndShownBesideTheEstimate() = runDesktopComposeUiTest(800, 1700) {
         val app = TestApp(); app.profile(); app.seedActivity()
         val en = LanguageCode.ENGLISH

@@ -53,7 +53,8 @@ import com.polyglot.academy.ui.i18n.LocalStrings
 import kotlinx.coroutines.flow.first
 
 data class ProgressData(val summary: LearningSummary, val minutes28: List<com.polyglot.academy.core.analytics.DailyValue>, val assessments: List<AssessmentResult>, val hasData: Boolean, val wordChecks: List<AssessmentResult> = emptyList(),
-    val retention: com.polyglot.academy.core.service.RetentionStatus? = null)
+    val retention: com.polyglot.academy.core.service.RetentionStatus? = null,
+    val report: com.polyglot.academy.core.learning.ReportCard? = null)
 
 @Composable
 fun ProgressScreen() {
@@ -72,7 +73,8 @@ fun ProgressScreen() {
         val results = st.assessments(lang).first()
         ProgressData(summary, calc.minutesByDay(sessions, now.toLocalDate(), 28), results.filter { it.kind == com.polyglot.academy.core.model.AssessmentKind.DIAGNOSTIC },
             sessions.isNotEmpty() || attempts.isNotEmpty(), results.filter { it.kind == com.polyglot.academy.core.model.AssessmentKind.PROGRESS_CHECK },
-            app.services.retention.status(lang))
+            app.services.retention.status(lang),
+            com.polyglot.academy.core.learning.TopicReport.card(attempts, com.polyglot.academy.core.content.Curriculum.of(lang), now))
     }
     ScrollScreen(s[K.PROGRESS_TITLE]) {
         Text(Labels.language(s, lang), style = MaterialTheme.typography.bodyLarge, color = PolyglotTheme.colors.textSecondary)
@@ -91,6 +93,8 @@ fun ProgressScreen() {
                 StatTile(sum.observedSpeakingTurns.toString(), s[K.TOTAL_SPEAKING], Icons.AutoMirrored.Filled.Chat, c.chartSeries[3], Modifier.weight(1f))
                 StatTile(s.plural(K.DAYS, sum.longestStreakDays), s[K.TOTAL_STREAK], Icons.Filled.LocalFireDepartment, c.accent, Modifier.weight(1f))
             }
+
+            data.report?.let { ReportCardView(it, data.retention) }
 
             SectionHeader(s[K.PROGRESS_TIME])
             ChipGroup(listOf(7, 28), setOf(range), { if (it == 7) s[K.PROGRESS_RANGE_7] else s[K.PROGRESS_RANGE_28] }, { range = it })
@@ -176,6 +180,37 @@ fun ProgressScreen() {
             }
             SectionHeader(s[K.PROGRESS_DEFINITIONS])
             Text(s[K.PROGRESS_DEFINITIONS_BODY], style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
+        }
+    }
+}
+
+/**
+ * Strongest and weakest topics of the last four weeks, the measured one-week retention, and one button to the
+ * weakest topic (ADVISORY_BOARD REC-021).
+ */
+@Composable
+private fun ReportCardView(card: com.polyglot.academy.core.learning.ReportCard, retention: com.polyglot.academy.core.service.RetentionStatus?) {
+    val app = LocalApp.current
+    val s = LocalStrings.current
+    val c = PolyglotTheme.colors
+    SectionHeader(s[K.CARD_TITLE])
+    PolyCard {
+        Text(s[K.CARD_INTRO], style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
+        fun line(t: com.polyglot.academy.core.learning.TopicScore) = s.f(K.CARD_TOPIC, s.gloss(t.title), (t.accuracy * 100).toInt(), t.correct, t.attempts)
+        if (card.strongest.isEmpty() && card.weakest.isEmpty()) Text(s[K.CARD_NONE], style = MaterialTheme.typography.bodyMedium)
+        if (card.strongest.isNotEmpty()) {
+            Text(s[K.CARD_STRONG], style = MaterialTheme.typography.titleSmall, color = c.success)
+            card.strongest.forEach { Text(line(it), style = MaterialTheme.typography.bodyMedium) }
+        }
+        if (card.weakest.isNotEmpty()) {
+            Text(s[K.CARD_WEAK], style = MaterialTheme.typography.titleSmall, color = c.warning)
+            card.weakest.forEach { Text(line(it), style = MaterialTheme.typography.bodyMedium) }
+        }
+        retention?.bands?.firstOrNull { it.band == com.polyglot.academy.core.analytics.RetentionBand.WEEK && it.answered >= com.polyglot.academy.core.analytics.RetentionProbe.MIN_FOR_SHARE }?.let { b ->
+            Text(s.f(K.CARD_RETENTION, (b.actual * 100).toInt(), b.answered), style = MaterialTheme.typography.bodyMedium, color = c.textSecondary)
+        }
+        card.weakest.firstOrNull()?.let { w ->
+            PrimaryButton(s.f(K.CARD_PRACTISE, s.gloss(w.title)), { app.nav.push(com.polyglot.academy.ui.navigation.Route.WeakSpot(w.key)) }, Modifier.fillMaxWidth())
         }
     }
 }

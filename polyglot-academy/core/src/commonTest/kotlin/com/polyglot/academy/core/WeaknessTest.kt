@@ -75,4 +75,31 @@ class WeaknessTest {
         assertTrue(session.all { it is Exercise.ToneChoice })
         assertEquals(ms.map { it.sourceId }.toSet(), session.take(3).map { it.id }.toSet())
     }
+
+    private fun attempt(id: String, right: Boolean, daysAgo: Double, n: Int) =
+        com.polyglot.academy.core.model.ExerciseAttempt("a_${id}_$n", null, id, LanguageCode.ENGLISH, com.polyglot.academy.core.model.Skill.GRAMMAR, 1, right,
+            if (right) 1.0 else 0.0, 1_000, 0, now - (daysAgo * MILLIS_PER_DAY).toLong(), "u")
+
+    /** Grammar topics of the English course with at least one grammar exercise each. */
+    private val topics = en.lessons.filter { it.grammarTopicId != null }
+        .map { l -> l.grammarTopicId!! to l.exercises.firstOrNull(Weakness::practisesGrammar) }
+        .filter { it.second != null }.distinctBy { it.first }
+
+    /** [right] of [total] answers on the first exercise of the topic. */
+    private fun answers(i: Int, right: Int, total: Int, daysAgo: Double = 2.0) =
+        (0 until total).map { n -> attempt(topics[i].second!!.id, n < right, daysAgo, n) }
+
+    @Test
+    fun theReportCardNamesTheBestAndWorstTopicsWithEnoughAnswers() {
+        val attempts = answers(0, 10, 10) + answers(1, 9, 10) + answers(2, 2, 6) + answers(3, 4, 6) +
+            answers(4, 1, 4) + // too few answers to judge
+            answers(5, 7, 10) + // between strong and weak: not listed
+            answers(6, 0, 8, daysAgo = 40.0) // too old
+        val card = com.polyglot.academy.core.learning.TopicReport.card(attempts, en, now)
+        assertEquals(listOf("g:${topics[0].first}", "g:${topics[1].first}"), card.strongest.map { it.key })
+        assertEquals(listOf("g:${topics[2].first}", "g:${topics[3].first}"), card.weakest.map { it.key }, "weakest first")
+        assertEquals(2, card.weakest.first().correct); assertEquals(6, card.weakest.first().attempts)
+        val empty = com.polyglot.academy.core.learning.TopicReport.card(emptyList(), en, now)
+        assertTrue(empty.strongest.isEmpty() && empty.weakest.isEmpty())
+    }
 }
