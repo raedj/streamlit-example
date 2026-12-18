@@ -92,7 +92,13 @@ data class Mistake(
     val occurredAtMillis: Long,
     val resolved: Boolean = false,
     val occurrences: Int = 1,
-)
+) {
+    /** Logged from an AI tutor's correction: kept for the coach's recurring difficulties, but only a suggestion. */
+    val fromConversation: Boolean get() = sourceId.startsWith(CONVERSATION_SOURCE)
+    /** Counts as an open mistake to review: not resolved, and not an AI suggestion (REC-005). */
+    val countsAsOpen: Boolean get() = !resolved && !fromConversation
+    companion object { const val CONVERSATION_SOURCE = "conversation:" }
+}
 
 @Serializable
 enum class SessionKind { LESSON, REVIEW, CONVERSATION, READING, LISTENING, WRITING, PRONUNCIATION, ASSESSMENT, RELAXATION, MEDIA, WORD_TEST, SPEED }

@@ -117,7 +117,7 @@ object CoachProtocol {
     fun mistakeFor(correction: Correction, language: LanguageCode, id: String, now: Long): Mistake? {
         if (correction.isStylistic) return null
         val category = correction.category?.takeIf { it in errorCategories } ?: "other"
-        return Mistake(id, language, Skill.SPEAKING, "conversation:$category", correction.original, correction.original, correction.corrected,
+        return Mistake(id, language, Skill.SPEAKING, "${Mistake.CONVERSATION_SOURCE}$category", correction.original, correction.original, correction.corrected,
             correction.explanation.ifBlank { null }, correction.severity, category, now)
     }
 }

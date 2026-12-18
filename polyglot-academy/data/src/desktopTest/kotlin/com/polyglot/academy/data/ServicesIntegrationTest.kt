@@ -370,6 +370,7 @@ class ServicesIntegrationTest {
         c.start(); waitFor { c.state.value.turns.isNotEmpty() }
         val attemptsBefore = store.attempts(LanguageCode.ENGLISH).first().size
         val mistakesBefore = store.mistakes(LanguageCode.ENGLISH).first().size
+        val openBefore = app.dashboard.snapshot().unresolvedMistakes
         c.sendText("This shirt is more cheaper than the blue one"); waitFor { c.state.value.turns.size >= 3 }
         val system = openai.requests.last().system
         assertTrue("Reference from the app's own course" in system)
@@ -382,7 +383,8 @@ class ServicesIntegrationTest {
         assertEquals(attemptsBefore, store.attempts(LanguageCode.ENGLISH).first().size)
         val logged = store.mistakes(LanguageCode.ENGLISH).first()
         assertEquals(mistakesBefore + 1, logged.size)
-        assertTrue(logged.last().sourceId.startsWith("conversation:"))
+        assertTrue(logged.last().fromConversation)
+        assertEquals(openBefore, app.dashboard.snapshot().unresolvedMistakes, "not counted as an open mistake")
         assertTrue(com.polyglot.academy.core.learning.Weakness.topics(logged, com.polyglot.academy.core.content.Curriculum.of(LanguageCode.ENGLISH), emptyMap(), clock.nowMillis()).isEmpty())
     }
 

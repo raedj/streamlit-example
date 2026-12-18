@@ -73,7 +73,8 @@ class DashboardService(
         val attempts = progress.attempts(lang).first()
         val sessions = progress.sessions(lang).first()
         val lessonProgress = progress.lessonProgress(lang).first()
-        val mistakes = progress.mistakes(lang).first().filter { !it.resolved }
+        // AI tutors' corrections stay in the error log but are not counted as open mistakes (REC-005).
+        val mistakes = progress.mistakes(lang).first().filter { it.countsAsOpen }
         // The word check measures vocabulary and does not place the learner.
         val assessments = progress.assessments(lang).first().filter { it.kind == com.polyglot.academy.core.model.AssessmentKind.DIAGNOSTIC }
         val states = reviews.states(lang).first()
@@ -125,7 +126,7 @@ class PlanService(
         val plan = StudyPlanner.dailyPlan(
             PlannerInput(
                 date = today, dailyMinutes = profile.dailyMinutes, dueReviews = reviewService.dueCount(lang),
-                unresolvedMistakes = progress.mistakes(lang).first().count { !it.resolved }, nextLessonId = next?.id,
+                unresolvedMistakes = progress.mistakes(lang).first().count { it.countsAsOpen }, nextLessonId = next?.id,
                 nextLessonMinutes = next?.estimatedMinutes ?: 8, skillEstimates = MasteryTracker.estimateAll(progress.attempts(lang).first()),
                 goals = profile.goals, includeRelaxation = profile.includeRelaxation,
                 missedYesterday = activeDates.isNotEmpty() && today.minus(DatePeriod(days = 1)) !in activeDates,
