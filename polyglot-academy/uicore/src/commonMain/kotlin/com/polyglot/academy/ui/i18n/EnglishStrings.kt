@@ -1330,6 +1330,8 @@ internal object EnglishStrings {
         K.PROV_TESTING to "Testing…",
         K.PROV_TEST_OK to "Connected — answered in {0} ms",
         K.PROV_TEST_FAILED to "The test did not pass: {0}",
+        K.PROV_COPY_ERROR to "Copy the error text",
+        K.PROV_ERROR_COPIED to "Copied. Keys are removed from the text; paste it in your report.",
         K.PROV_LOCAL_404 to "the server answered, but not at {0}, or it does not have the model \"{1}\". For Ollama the address is http://<computer>:11434/v1 and the model must be pulled first (ollama pull {1}); for LM Studio http://<computer>:1234/v1.",
         K.PROV_MAKE_PREFERRED to "Make preferred",
         K.PROV_IS_PREFERRED to "This is your preferred provider",

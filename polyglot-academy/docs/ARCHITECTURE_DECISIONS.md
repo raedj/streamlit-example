@@ -60,7 +60,9 @@ scenario beats, hints and model answers. The UI labels it "scripted, not AI".
 **Decision:** Requests declare data categories; `PrivacyPolicy` + `ProviderRouter` evaluate
 every candidate. Cloud fallback to a different vendor is opt-in.
 
-## ADR-010 No bundled on-device LLM runtime
+## ADR-010 No bundled on-device LLM runtime (superseded)
+**Superseded 2026-11-01:** llama.cpp and whisper.cpp now ship in the Android app (K-05, K-30); see `core/localai/`. The text below is kept for history.
+
 **Decision:** Ship compatibility checks and a catalogue but no runtime (llama.cpp/MediaPipe are
 not available here and would add large native binaries). A learner-run local OpenAI-compatible
 server is supported instead.
@@ -72,3 +74,11 @@ third-party artwork, no image-generation dependency, theme-aware, tiny.
 ## ADR-012 Inexact daily reminders
 **Decision:** `AlarmManager.setInexactRepeating` avoids the exact-alarm permission and saves
 battery; the receiver enforces selected days and quiet hours.
+
+## ADR-013 No unsupported learning claims
+**Decision:** The app never claims learning effects that research does not support: learning
+new words while asleep, hypnosis, subliminal input, guaranteed or effortless fluency. The help
+page answers the sleep question honestly (sleep helps consolidate what was practised before it).
+The relaxation exercises are offered for calm before practice, not as a learning method.
+`LearningClaimsTest` (uicore) fails if interface text or the relaxation module makes such a
+claim. Source: ADVISORY_BOARD REC-030.

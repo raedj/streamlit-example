@@ -32,6 +32,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import com.polyglot.academy.core.ai.ErrorReport
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -392,6 +395,13 @@ fun ProviderDetailScreen(id: ProviderId) {
     var accountModels by remember { mutableStateOf(emptyList<String>()) }
     var loadingModels by remember { mutableStateOf(false) }
     var modelsError by remember { mutableStateOf<String?>(null) }
+    // K-34: the learner can copy a failed test's text, with anything key-like removed, for a report.
+    @Suppress("DEPRECATION") val clipboard = LocalClipboardManager.current
+    var errorCopied by remember { mutableStateOf(false) }
+    fun copyError(msg: String) {
+        clipboard.setText(AnnotatedString(ErrorReport.forClipboard(d.displayName, model.trim().ifBlank { null }, msg)))
+        errorCopied = true
+    }
     var modelNote by remember { mutableStateOf<String?>(null) }
     var keySaves by remember { mutableStateOf(0) }
     var keyWarning by remember { mutableStateOf<String?>(null) }
@@ -490,7 +500,7 @@ fun ProviderDetailScreen(id: ProviderId) {
             return ok
         }
         suspend fun test() {
-            testing = true; testMessage = null
+            testing = true; testMessage = null; errorCopied = false
             saveCfg { it.copy(model = model.trim().ifBlank { null }, baseUrl = cleanBase(), deployment = deployment.trim().ifBlank { null }) }.join()
             val r = app.services.providers.testConnection(id)
             testMessage = if (r.ok) true to s.f(K.PROV_TEST_OK, r.latencyMillis ?: 0) else false to s.f(K.PROV_TEST_FAILED, explain(r.error))
@@ -514,7 +524,10 @@ fun ProviderDetailScreen(id: ProviderId) {
         SecondaryButton(if (loadingModels) s[K.PROV_MODELS_LOADING] else s[K.PROV_MODELS_LOAD], {
             scope.launch { loadModels() }
         }, Modifier.fillMaxWidth(), enabled = !loadingModels && (hasKey || !d.requiresApiKey))
-        modelsError?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = c.warning) }
+        modelsError?.let { err ->
+            Text(err, style = MaterialTheme.typography.bodySmall, color = c.warning)
+            QuietButton(s[K.PROV_COPY_ERROR], { copyError(err) })
+        }
         modelNote?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = c.textSecondary) }
         if (accountModels.isNotEmpty()) {
             // Typing filters the list; a model picked from it (or chosen automatically) shows the whole list.
@@ -532,7 +545,11 @@ fun ProviderDetailScreen(id: ProviderId) {
         if (id == ProviderId.AZURE_OPENAI) AppTextField(deployment, { deployment = it }, s[K.PROV_DEPLOYMENT])
         SecondaryButton(s[K.SAVE], { saveCfg { it.copy(model = model.trim().ifBlank { null }, baseUrl = cleanBase(), deployment = deployment.trim().ifBlank { null }) } }, Modifier.fillMaxWidth())
         PrimaryButton(if (testing) s[K.PROV_TESTING] else s[K.PROV_TEST], { scope.launch { test() } }, Modifier.fillMaxWidth(), loading = testing, enabled = cfg.enabled && !testing)
-        testMessage?.let { (ok, msg) -> Banner(if (ok) BannerKind.SUCCESS else BannerKind.ERROR, msg) }
+        testMessage?.let { (ok, msg) ->
+            if (ok) Banner(BannerKind.SUCCESS, msg)
+            else Banner(BannerKind.ERROR, msg, action = s[K.PROV_COPY_ERROR], onAction = { copyError(msg) })
+        }
+        if (errorCopied) Text(s[K.PROV_ERROR_COPIED], style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
         if (preferred == id) Text(s[K.PROV_IS_PREFERRED], color = c.success)
         else QuietButton(s[K.PROV_MAKE_PREFERRED], { scope.launch { app.services.store.setPreferred(id) } })
         SectionHeader(s[K.PROV_FEATURES])
