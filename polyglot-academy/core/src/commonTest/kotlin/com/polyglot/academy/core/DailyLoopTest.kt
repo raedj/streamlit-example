@@ -56,13 +56,30 @@ class DailyLoopTest {
     }
 
     @Test fun freezesCoverMissedDaysOnlyWhenEnough() {
-        val active = (2..5).map(::ago).toSet() // missed yesterday
-        val used = Streaks.update(active, StreakState(freezes = 1, lastAwardAt = 0), today)
-        assertEquals(0, used.freezes); assertTrue(ago(1) in used.frozenDays)
-        assertEquals(5, Streaks.current(active + used.frozenDays, today))
-        // Two missed days and one freeze: the streak is lost and the freeze is kept.
-        val kept = Streaks.update((3..5).map(::ago).toSet(), StreakState(freezes = 1), today)
-        assertEquals(1, kept.freezes); assertTrue(kept.frozenDays.isEmpty())
+        val active = (3..6).map(::ago).toSet() // missed the last two days
+        val used = Streaks.update(active, StreakState(freezes = 2, lastAwardAt = 0), today)
+        assertEquals(0, used.freezes); assertTrue(ago(1) in used.frozenDays && ago(2) in used.frozenDays)
+        assertEquals(6, Streaks.current(active + used.frozenDays, today))
+        // Three missed days and two freezes: the streak is lost and the freezes are kept.
+        val kept = Streaks.update((4..6).map(::ago).toSet(), StreakState(freezes = 2), today)
+        assertEquals(2, kept.freezes); assertTrue(kept.frozenDays.isEmpty())
+    }
+
+    @Test fun oneRestDayAWeekKeepsTheStreakWithoutAFreeze() {
+        // Missed yesterday only: a rest day. The streak counts the four active days and no freeze is used.
+        val active = (2..5).map(::ago).toSet()
+        assertEquals(4, Streaks.current(active, today))
+        assertEquals(1, Streaks.update(active, StreakState(freezes = 1), today).freezes)
+        // A second rest day within the same week ends the run.
+        val twice = setOf(ago(0), ago(2), ago(4))
+        assertEquals(1, Streaks.current(twice, today))
+        assertEquals(2, Streaks.longest(twice))
+        // A week apart, both are rest days.
+        val apart = (0..10).map(::ago).toSet() - ago(1) - ago(9)
+        assertEquals(9, Streaks.current(apart, today))
+        assertEquals(9, Streaks.longest(apart))
+        // Two missed days in a row are not a rest.
+        assertEquals(1, Streaks.current(setOf(ago(0), ago(3), ago(4)), today))
     }
 
     @Test fun freezesAreEarnedEverySevenDaysUpToTwo() {

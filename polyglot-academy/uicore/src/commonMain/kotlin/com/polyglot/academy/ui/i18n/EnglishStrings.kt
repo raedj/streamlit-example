@@ -303,7 +303,7 @@ internal object EnglishStrings {
         K.GAME_FREEZES to "{0} streak freeze|{0} streak freezes",
         K.GAME_FREEZE_USED to "A streak freeze kept your streak alive.",
         K.GAME_QUESTS to "Daily quests",
-        K.GAME_QUEST_BONUS to "Each finished quest gives +{0} XP. You earn a streak freeze every 7 days in a row (up to 2).",
+        K.GAME_QUEST_BONUS to "Each finished quest gives +{0} XP. One missed day a week does not end your streak, and you earn a streak freeze every 7 days in a row (up to 2).",
         K.GAME_SET_GOAL to "Daily XP goal",
         K.QUEST_EARN_XP to "Earn {0} XP",
         K.QUEST_COMPLETE_LESSON to "Complete a lesson",

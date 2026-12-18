@@ -10,6 +10,7 @@ import com.polyglot.academy.core.util.toLocalDate
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.daysUntil
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 import kotlinx.serialization.Serializable
@@ -123,11 +124,50 @@ object Streaks {
     const val MAX_FREEZES = 2
     const val DAYS_PER_FREEZE = 7
 
+    /** A single missed day between two active days keeps the streak, at most once in [REST_EVERY_DAYS] (ADVISORY_BOARD REC-022). */
+    const val REST_EVERY_DAYS = 7
+
+    /**
+     * Rest days: a single missed day between two days in [days], at most one per [REST_EVERY_DAYS] days. With
+     * [today] given and not yet active, yesterday counts as a rest day when the day before it was active.
+     */
+    fun restDays(days: Set<LocalDate>, today: LocalDate? = null): Set<LocalDate> {
+        val sorted = days.sorted()
+        val rests = mutableSetOf<LocalDate>()
+        var last: LocalDate? = null
+        fun allowed(day: LocalDate) = last?.let { it.daysUntil(day) >= REST_EVERY_DAYS } ?: true
+        for (i in 1 until sorted.size) {
+            if (sorted[i - 1].daysUntil(sorted[i]) == 2) {
+                val missed = sorted[i - 1].plus(DatePeriod(days = 1))
+                if (allowed(missed)) { rests += missed; last = missed }
+            }
+        }
+        if (today != null && today !in days) {
+            val yesterday = today.minus(DatePeriod(days = 1))
+            if (yesterday !in days && yesterday.minus(DatePeriod(days = 1)) in days && allowed(yesterday)) rests += yesterday
+        }
+        return rests
+    }
+
+    /** Active days in the run that reaches today (or yesterday); rest days keep the run going but are not counted. */
     fun current(days: Set<LocalDate>, today: LocalDate): Int {
+        val all = days + restDays(days, today)
         var n = 0
-        var d = if (today in days) today else today.minus(DatePeriod(days = 1))
-        while (d in days) { n++; d = d.minus(DatePeriod(days = 1)) }
+        var d = if (today in all) today else today.minus(DatePeriod(days = 1))
+        while (d in all) { if (d in days) n++; d = d.minus(DatePeriod(days = 1)) }
         return n
+    }
+
+    /** The longest run of active days, rest days allowed as in [current]. */
+    fun longest(days: Set<LocalDate>): Int {
+        val all = days + restDays(days)
+        var best = 0; var run = 0; var prev: LocalDate? = null
+        for (day in all.sorted()) {
+            if (prev == null || prev.daysUntil(day) != 1) run = 0
+            if (day in days) run++
+            best = maxOf(best, run); prev = day
+        }
+        return best
     }
 
     /**
@@ -140,7 +180,9 @@ object Streaks {
         val covered = active + st.frozenDays
         val last = covered.filter { it < today }.maxOrNull()
         if (last != null) {
-            val missed = generateSequence(last.plus(DatePeriod(days = 1))) { it.plus(DatePeriod(days = 1)) }.takeWhile { it < today }.toList()
+            // A rest day needs no freeze.
+            val rests = restDays(covered, today)
+            val missed = generateSequence(last.plus(DatePeriod(days = 1))) { it.plus(DatePeriod(days = 1)) }.takeWhile { it < today }.filter { it !in rests }.toList()
             if (missed.isNotEmpty() && missed.size <= st.freezes) st = st.copy(freezes = st.freezes - missed.size, frozenDays = st.frozenDays + missed)
         }
         val streak = current(active + st.frozenDays, today)

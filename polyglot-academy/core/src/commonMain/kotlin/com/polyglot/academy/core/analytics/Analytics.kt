@@ -56,17 +56,9 @@ class AnalyticsCalculator(
             if (inWeek.isEmpty()) null else DailyValue(end, inWeek.count { it.correct }.toDouble() / inWeek.size)
         }
 
-    fun streaks(activeDays: Set<LocalDate>, today: LocalDate): Pair<Int, Int> {
-        var current = 0
-        var d = if (today in activeDays) today else today.minus(DatePeriod(days = 1))
-        while (d in activeDays) { current++; d = d.minus(DatePeriod(days = 1)) }
-        var longest = 0; var run = 0; var prev: LocalDate? = null
-        for (day in activeDays.sorted()) {
-            run = if (prev != null && prev.plus(DatePeriod(days = 1)) == day) run + 1 else 1
-            longest = maxOf(longest, run); prev = day
-        }
-        return current to longest
-    }
+    /** Same rules as the home screen's streak, including one rest day a week (ADVISORY_BOARD REC-022). */
+    fun streaks(activeDays: Set<LocalDate>, today: LocalDate): Pair<Int, Int> =
+        com.polyglot.academy.core.gamification.Streaks.current(activeDays, today) to com.polyglot.academy.core.gamification.Streaks.longest(activeDays)
 
     fun retention(states: List<ReviewState>, nowMillis: Long): RetentionBuckets {
         var strong = 0; var fading = 0; var weak = 0; var notStarted = 0

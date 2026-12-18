@@ -82,3 +82,12 @@ page answers the sleep question honestly (sleep helps consolidate what was pract
 The relaxation exercises are offered for calm before practice, not as a learning method.
 `LearningClaimsTest` (uicore) fails if interface text or the relaxation module makes such a
 claim. Source: ADVISORY_BOARD REC-030.
+
+## ADR-014 Motivation without pressure
+**Decision:** Points, streaks, quests and reminders encourage; they never blame or threaten. No guilt
+messages, no threats of losing a streak or progress, no countdowns or urgency, no shaming. One
+missed day a week does not end a streak, without using a freeze, and is not counted as a study day.
+There is at most one study reminder a day, at a time the learner chooses, and all game elements can
+be hidden in Settings. The patterns are in `MotivationRules` (uicore); `MotivationRulesTest`
+(uicore) checks every interface text and `ReminderTextRulesTest` (ui) the Android reminder texts. The full list is in `docs/MOTIVATION_RULES_AR.md`. Source:
+ADVISORY_BOARD REC-022.

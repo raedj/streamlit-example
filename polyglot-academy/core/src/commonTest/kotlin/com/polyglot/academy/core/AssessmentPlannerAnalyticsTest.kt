@@ -118,8 +118,9 @@ class AssessmentPlannerAnalyticsTest {
             StudySession("s$d", LanguageCode.ENGLISH, SessionKind.LESSON, null, base - d * day + 3_600_000, null, 600, 5, 4, true)
         }
         val summary = calc.summarize(sessions, emptyList(), emptyList(), 0, 0, 0, base + 7_200_000)
-        assertEquals(3, summary.currentStreakDays)
-        assertEquals(3, summary.longestStreakDays)
+        // Days 0, 1, 2 and 4: day 3 is the week's rest day, so the run holds four active days.
+        assertEquals(4, summary.currentStreakDays)
+        assertEquals(4, summary.longestStreakDays)
         assertEquals(7, summary.observedMinutesByDay.size)
         assertEquals(10.0, summary.observedMinutesByDay.last().value)
         assertEquals(0.0, summary.observedMinutesByDay[summary.observedMinutesByDay.size - 4].value)
