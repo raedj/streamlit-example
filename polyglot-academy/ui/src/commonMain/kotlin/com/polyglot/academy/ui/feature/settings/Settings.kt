@@ -729,12 +729,20 @@ private fun DataPage() {
     }
     // For a trial: the app has no server or analytics, so testers can keep and send screen counts themselves.
     val usage = app.settings.usageLog
+    val ratings = app.settings.lessonFeedback.size
     SectionHeader(s[K.USAGE_TITLE])
     Text(s[K.USAGE_SUB], style = MaterialTheme.typography.bodySmall, color = PolyglotTheme.colors.textSecondary)
     PolyCard(contentPadding = 0.dp) { SwitchRow(s[K.USAGE_SWITCH], usage.enabled, { on -> scope.launch { app.services.usage.setEnabled(on) } }) }
-    if (usage.enabled) {
-        val since = usage.startedAtMillis?.let { it.toLocalDate().toString() }.orEmpty()
-        Text(s.plural(K.USAGE_STATUS, usage.days.size, since), style = MaterialTheme.typography.bodySmall, color = PolyglotTheme.colors.textSecondary)
+    // Ratings after lessons (REC-023) go into the same file, so it can be exported even with the screen log off.
+    if (ratings > 0) {
+        Text(s.plural(K.FEEDBACK_COUNT, ratings), style = MaterialTheme.typography.bodySmall, color = PolyglotTheme.colors.textSecondary)
+        QuietButton(s[K.FEEDBACK_DELETE], { scope.launch { app.services.lessonFeedback.clear() } })
+    }
+    if (usage.enabled || ratings > 0) {
+        if (usage.enabled) {
+            val since = usage.startedAtMillis?.let { it.toLocalDate().toString() }.orEmpty()
+            Text(s.plural(K.USAGE_STATUS, usage.days.size, since), style = MaterialTheme.typography.bodySmall, color = PolyglotTheme.colors.textSecondary)
+        }
         SecondaryButton(s[K.USAGE_EXPORT], {
             scope.launch {
                 val results = Languages.all.flatMap { app.services.store.assessments(it.code).first() }

@@ -63,7 +63,9 @@ import com.polyglot.academy.ui.app.rememberSpeaker
 import com.polyglot.academy.ui.designsystem.TwoPane
 import com.polyglot.academy.ui.designsystem.Banner
 import com.polyglot.academy.ui.designsystem.BannerKind
+import com.polyglot.academy.ui.designsystem.ChipGroup
 import com.polyglot.academy.ui.designsystem.ConfirmDialog
+import com.polyglot.academy.ui.designsystem.QuietButton
 import com.polyglot.academy.ui.designsystem.ContentColumn
 import com.polyglot.academy.ui.designsystem.FeedbackPanel
 import com.polyglot.academy.ui.designsystem.HeroIllustration
@@ -354,12 +356,42 @@ private fun SummaryView(lesson: Lesson, sum: Summary, onRetry: () -> Unit, onPra
     if (sum.newWords > 0) PolyCard { Text(s.plural(K.SUMMARY_NEW_WORDS, sum.newWords), style = MaterialTheme.typography.bodyLarge) }
     sum.unlocked.forEach { Banner(BannerKind.SUCCESS, s.f(K.SUMMARY_UNLOCKED, Labels.achievement(s, it))) }
     MistakeList(sum, onPractiseMistakes)
+    LessonFeedbackCard(lesson, sum.score)
     sum.next?.let { next ->
         val route = if (WordLessons.isWordLesson(next.id)) Route.LessonPlayer(next.id, restart = true) else Route.LessonOverview(next.id)
         PrimaryButton("${s[K.SUMMARY_NEXT]}: ${s.gloss(next.title)}", { app.nav.replace(route) }, Modifier.fillMaxWidth())
     }
     SecondaryButton(s[K.SUMMARY_RETRY], onRetry, Modifier.fillMaxWidth())
     SecondaryButton(s[K.SUMMARY_HOME], { app.nav.home() }, Modifier.fillMaxWidth())
+}
+
+/** The optional question after a lesson (REC-023): one tap, then an optional note. Stays on the device. */
+@Composable
+private fun LessonFeedbackCard(lesson: Lesson, score: Double) {
+    val app = LocalApp.current
+    val s = LocalStrings.current
+    val c = PolyglotTheme.colors
+    val scope = rememberCoroutineScope()
+    var chosen by rememberSaveable(lesson.id) { mutableStateOf<com.polyglot.academy.core.model.LessonDifficulty?>(null) }
+    var note by rememberSaveable(lesson.id) { mutableStateOf("") }
+    var noteSaved by rememberSaveable(lesson.id) { mutableStateOf(false) }
+    PolyCard {
+        Text(s[K.FEEDBACK_ASK], style = MaterialTheme.typography.titleSmall)
+        ChipGroup(com.polyglot.academy.core.model.LessonDifficulty.entries, setOfNotNull(chosen), {
+            when (it) {
+                com.polyglot.academy.core.model.LessonDifficulty.EASY -> s[K.FEEDBACK_EASY]
+                com.polyglot.academy.core.model.LessonDifficulty.RIGHT -> s[K.FEEDBACK_RIGHT]
+                com.polyglot.academy.core.model.LessonDifficulty.HARD -> s[K.FEEDBACK_HARD]
+            }
+        }, { d -> chosen = d; scope.launch { app.services.lessonFeedback.rate(lesson.id, lesson.language, d, score) } })
+        if (chosen == null) Text(s[K.FEEDBACK_PRIVATE], style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
+        else if (noteSaved) Text(s[K.FEEDBACK_THANKS], style = MaterialTheme.typography.bodySmall, color = c.success)
+        else {
+            androidx.compose.material3.OutlinedTextField(note, { note = it.take(com.polyglot.academy.core.service.LessonFeedbackService.MAX_NOTE) },
+                Modifier.fillMaxWidth(), label = { Text(s[K.FEEDBACK_NOTE]) }, maxLines = 3)
+            QuietButton(s[K.FEEDBACK_SAVE_NOTE], { scope.launch { app.services.lessonFeedback.note(lesson.id, note); noteSaved = true } }, enabled = note.isNotBlank())
+        }
+    }
 }
 
 /** What went wrong on the first try, each with the learner's answer and the right one, and a button to practise them. */

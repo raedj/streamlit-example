@@ -44,13 +44,28 @@ class UsageLogService(private val settings: ProfileRepository, private val clock
      * which show whether the learner moved between the first and the last test. No names, no content.
      */
     suspend fun exportJson(assessments: List<AssessmentResult>): String {
+        val feedback = settings.currentSettings().lessonFeedback
         val log = current()
         val json = buildJsonObject {
             put("format", "polyglot-usage-log/1")
+            put("usage_log_enabled", log.enabled)
             put("exported_at_millis", clock.nowMillis())
             log.startedAtMillis?.let { put("started_at_millis", it) }
             putJsonObject("days") {
                 log.days.entries.sortedBy { it.key }.forEach { (day, counts) -> putJsonObject(day) { counts.entries.sortedBy { it.key }.forEach { (k, v) -> put(k, v) } } }
+            }
+            // Ratings after lessons (REC-023): the only learner-written text here is the note they typed for this purpose.
+            putJsonArray("lesson_feedback") {
+                feedback.forEach { f ->
+                    addJsonObject {
+                        put("lesson", f.lessonId)
+                        put("language", f.language.tag)
+                        put("on", f.createdAtMillis.toLocalDate().toString())
+                        put("difficulty", f.difficulty.name.lowercase())
+                        put("score", kotlin.math.round(f.score * 100) / 100)
+                        if (f.note.isNotBlank()) put("note", f.note)
+                    }
+                }
             }
             putJsonArray("placement_results") {
                 assessments.sortedBy { it.takenAtMillis }.forEach { a ->

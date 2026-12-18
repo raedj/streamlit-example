@@ -132,6 +132,23 @@ data class AppSettings(
     val usageLog: UsageLog = UsageLog(),
     /** Daily use of cloud AI and the learner's optional limits (ADVISORY_BOARD REC-016). */
     val cloudBudget: com.polyglot.academy.core.ai.CloudBudget = com.polyglot.academy.core.ai.CloudBudget(),
+    /** Optional ratings after lessons, kept on the device until exported or deleted (ADVISORY_BOARD REC-023). */
+    val lessonFeedback: List<LessonFeedback> = emptyList(),
+)
+
+@Serializable
+enum class LessonDifficulty { EASY, RIGHT, HARD }
+
+/** How hard a lesson felt to the learner, with an optional note they wrote. */
+@Serializable
+data class LessonFeedback(
+    val lessonId: String,
+    val language: LanguageCode,
+    val difficulty: LessonDifficulty,
+    /** Share of first answers right in the lesson, to compare felt and measured difficulty. */
+    val score: Double,
+    val note: String = "",
+    val createdAtMillis: Long,
 )
 
 /** Per day, how often each screen was opened ("screen:Review" -> 3). No text, no content, no ids. */
