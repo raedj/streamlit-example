@@ -356,6 +356,25 @@ class UiFlowTest {
         waitForText("Exercise 1 of", substring = true)
     }
 
+    @Test fun theProgressPageMarksAnICanStatementOnlyAfterItsExercisesAreRight() = runDesktopComposeUiTest(800, 2400) {
+        val app = TestApp(); app.profile()
+        val en = LanguageCode.ENGLISH
+        val c = com.polyglot.academy.core.content.Curriculum.of(en)
+        val st = com.polyglot.academy.core.assessment.CanDo.status(c, emptyList(), emptyList()).first()
+        val ids = com.polyglot.academy.core.assessment.CanDo.evidence(c, st.skill, st.level)
+        val lessonOf = c.lessons.flatMap { l -> l.exercises.map { it.id to (l to it) } }.toMap()
+        runBlocking {
+            ids.forEach { id -> val (l, e) = lessonOf.getValue(id)
+                app.services.study.recordExercise(en, l.id, e, com.polyglot.academy.core.service.ExerciseOutcome(true, 1.0, "ok"), "ok", 1_000, 0, "p") }
+        }
+        setContent { AppUnderTest(app, listOf(Route.TabRoot(Tab.ME), Route.Progress)) }
+        waitForText("What you can do", timeout = 30_000)
+        onNodeWithText("not a certificate", substring = true).assertExists()
+        onNodeWithText("✓ ${st.level.label} · ${st.text.en}").performScrollTo().assertExists()
+        // No mission was passed, so the first speaking statement is still "next".
+        onNodeWithText("Next · A1 · ${com.polyglot.academy.core.speaking.SpeakingPath.missions.first().canDo.en}").performScrollTo().assertExists()
+    }
+
     @Test fun fromA2TheInstructionIsInTheLanguageBeingLearnedWithItsTranslationOneTapAway() = runDesktopComposeUiTest(800, 1700) {
         val app = TestApp(); app.profile()
         val en = com.polyglot.academy.core.content.Curriculum.of(LanguageCode.ENGLISH)

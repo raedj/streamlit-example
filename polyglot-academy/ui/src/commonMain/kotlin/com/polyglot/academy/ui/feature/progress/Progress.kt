@@ -54,7 +54,8 @@ import kotlinx.coroutines.flow.first
 
 data class ProgressData(val summary: LearningSummary, val minutes28: List<com.polyglot.academy.core.analytics.DailyValue>, val assessments: List<AssessmentResult>, val hasData: Boolean, val wordChecks: List<AssessmentResult> = emptyList(),
     val retention: com.polyglot.academy.core.service.RetentionStatus? = null,
-    val report: com.polyglot.academy.core.learning.ReportCard? = null)
+    val report: com.polyglot.academy.core.learning.ReportCard? = null,
+    val canDo: List<com.polyglot.academy.core.assessment.CanDoStatus> = emptyList())
 
 @Composable
 fun ProgressScreen() {
@@ -74,7 +75,8 @@ fun ProgressScreen() {
         ProgressData(summary, calc.minutesByDay(sessions, now.toLocalDate(), 28), results.filter { it.kind == com.polyglot.academy.core.model.AssessmentKind.DIAGNOSTIC },
             sessions.isNotEmpty() || attempts.isNotEmpty(), results.filter { it.kind == com.polyglot.academy.core.model.AssessmentKind.PROGRESS_CHECK },
             app.services.retention.status(lang),
-            com.polyglot.academy.core.learning.TopicReport.card(attempts, com.polyglot.academy.core.content.Curriculum.of(lang), now))
+            com.polyglot.academy.core.learning.TopicReport.card(attempts, com.polyglot.academy.core.content.Curriculum.of(lang), now),
+            com.polyglot.academy.core.assessment.CanDo.status(com.polyglot.academy.core.content.Curriculum.of(lang), attempts, app.services.speaking.progress(lang)))
     }
     ScrollScreen(s[K.PROGRESS_TITLE]) {
         Text(Labels.language(s, lang), style = MaterialTheme.typography.bodyLarge, color = PolyglotTheme.colors.textSecondary)
@@ -95,6 +97,7 @@ fun ProgressScreen() {
             }
 
             data.report?.let { ReportCardView(it, data.retention) }
+            if (data.canDo.isNotEmpty()) CanDoView(data.canDo)
 
             SectionHeader(s[K.PROGRESS_TIME])
             ChipGroup(listOf(7, 28), setOf(range), { if (it == 7) s[K.PROGRESS_RANGE_7] else s[K.PROGRESS_RANGE_28] }, { range = it })
@@ -212,6 +215,36 @@ private fun ReportCardView(card: com.polyglot.academy.core.learning.ReportCard, 
         card.weakest.firstOrNull()?.let { w ->
             PrimaryButton(s.f(K.CARD_PRACTISE, s.gloss(w.title)), { app.nav.push(com.polyglot.academy.ui.navigation.Route.WeakSpot(w.key)) }, Modifier.fillMaxWidth())
         }
+    }
+}
+
+/**
+ * "I can…" per skill (ADVISORY_BOARD REC-010): each statement the app has seen the learner do, and the next one with
+ * what is left. Marked only from results, never from a self-rating.
+ */
+@Composable
+private fun CanDoView(all: List<com.polyglot.academy.core.assessment.CanDoStatus>) {
+    val app = LocalApp.current
+    val s = LocalStrings.current
+    val c = PolyglotTheme.colors
+    SectionHeader(s[K.CANDO_TITLE])
+    PolyCard {
+        Text(s[K.CANDO_NOTE], style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
+        listOf(Skill.LISTENING, Skill.READING, Skill.WRITING, Skill.SPEAKING).forEach { skill ->
+            val list = all.filter { it.skill == skill }
+            if (list.isEmpty()) return@forEach
+            Text(Labels.skill(s, skill), style = MaterialTheme.typography.titleSmall)
+            list.filter { it.verified }.forEach { st ->
+                Text(s.f(K.CANDO_DONE, st.level.label, s.gloss(st.text)), style = MaterialTheme.typography.bodyMedium, color = c.success)
+            }
+            list.firstOrNull { !it.verified }?.let { st ->
+                Text(s.f(K.CANDO_NEXT, st.level.label, s.gloss(st.text)), style = MaterialTheme.typography.bodyMedium)
+                Text(if (skill == Skill.SPEAKING) s[K.CANDO_NEXT_MISSION] else s.f(K.CANDO_NEXT_EXERCISES, st.done, st.total,
+                    kotlin.math.ceil(com.polyglot.academy.core.assessment.CanDo.MIN_SHARE * st.total).toInt()),
+                    style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
+            }
+        }
+        SecondaryButton(s[K.SPEAKING_TITLE], { app.nav.push(com.polyglot.academy.ui.navigation.Route.SpeakingPath) }, Modifier.fillMaxWidth())
     }
 }
 
