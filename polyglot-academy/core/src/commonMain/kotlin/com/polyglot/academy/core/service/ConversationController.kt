@@ -279,7 +279,8 @@ class ConversationController(
             recurringDifficulties = memory.recurringErrors, coachTrack = profile.coachTrack,
             askTrack = profile.coachTrack == null && scenario == null && mission == null,
             warmUp = if (warmUpPending && scenario == null) memory.warmUp else emptyList(),
-            struggling = CoachProtocol.isStruggling(learnerTurns), holdCorrections = s.holdCorrections)
+            struggling = CoachProtocol.isStruggling(learnerTurns), holdCorrections = s.holdCorrections,
+            grounding = learnerTurns.lastOrNull()?.text?.let { com.polyglot.academy.core.tutor.Grounding.passages(language, it, level) }.orEmpty())
         // A model on the phone gets the short prompt and less history (it reads every token on the phone's CPU).
         val onDevice = (s.engine as? TutorEngineMode.Ai)?.provider == com.polyglot.academy.core.ai.ProviderId.ON_DEVICE
         val turns = TutorPromptBuilder.history(s.turns.filter { it.speaker != Speaker.SYSTEM }.map { (it.speaker == Speaker.LEARNER) to it.text }, maxTurns = if (onDevice) 6 else 16)

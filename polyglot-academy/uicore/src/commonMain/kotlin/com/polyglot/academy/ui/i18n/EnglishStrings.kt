@@ -820,6 +820,7 @@ internal object EnglishStrings {
         K.CONV_SUMMARY_TURNS to "You replied {0} time|You replied {0} times",
         K.CONV_SUMMARY_DURATION to "Duration: {0}",
         K.CONV_SUMMARY_CORRECTIONS to "Corrections to review",
+        K.CORR_AI_SUGGESTION to "Suggestion from AI, not checked by the app. It does not affect your scores.",
         K.SRS_TITLE to "Review schedule",
         K.SRS_BODY to "How the app spaces your reviews. SM-2 is the long-standing method; FSRS estimates how well you remember each item. You can switch at any time without losing anything. FSRS uses its published default settings, not ones fitted to you.",
         K.SRS_SM2 to "SM-2 (default)",

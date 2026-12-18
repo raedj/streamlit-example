@@ -59,6 +59,8 @@ data class TutorContext(
     val struggling: Boolean = false,
     /** "Talk freely": the reply must not correct; errors go only to the corrections field, shown at the end (REC-018). */
     val holdCorrections: Boolean = false,
+    /** Passages from the app's own course that match the learner's last message ([Grounding], REC-005). */
+    val grounding: List<String> = emptyList(),
 )
 
 /** Builds the system prompt sent to cloud/local models. Personality changes instructions, not just the name. */
@@ -124,6 +126,7 @@ object TutorPromptBuilder {
             if (ctx.recentVocabulary.isNotEmpty()) appendLine("Try to reuse some recently studied words: ${ctx.recentVocabulary.take(10).joinToString()}.")
             if (ctx.recurringDifficulties.isNotEmpty()) appendLine(CoachProtocol.recurring(ctx.recurringDifficulties.take(5)))
             if (ctx.struggling) appendLine(CoachProtocol.STRUGGLING)
+            append(Grounding.section(ctx.grounding))
             appendLine("Respond ONLY with a JSON object of this shape:")
             appendLine("""{"reply": "<your reply in $target>", "reply_translation": "<translation in $explain or empty>", "corrections": [{"original": "...", "corrected": "...", "explanation": "<in $explain>", "severity": "minor|moderate|meaning", "stylistic": false, "hint": "<guiding question for a minor error, or empty>", "register": "formal|informal|neutral", "category": "<one error type>"}], "alternatives": ["<optional more natural phrasing>"], "vocabulary": ["<word — meaning in $explain>"]""" +
                 (if (ctx.mission != null) """, "mission_complete": false""" else "") +
@@ -203,7 +206,7 @@ object TutorResponseParser {
         val reply = lines.filterNot(::isFix).joinToString(" ").ifBlank { raw.trim() }
         val original = learnerText?.trim()
         val corrections = if (fix != null && original != null && !fix.equals(original, ignoreCase = true))
-            listOf(Correction(original, fix, "", ErrorSeverity.MODERATE)) else emptyList()
+            listOf(Correction(original, fix, "", ErrorSeverity.MODERATE, fromAi = true)) else emptyList()
         return TutorReply(reply, null, corrections, emptyList(), emptyList(), false, producedBy, scripted = false)
     }
 
@@ -226,6 +229,7 @@ object TutorResponseParser {
                 "formal" -> Register.FORMAL; "informal" -> Register.INFORMAL; "neutral" -> Register.NEUTRAL; else -> null
             },
             category = cs("category").lowercase().ifBlank { null },
+            fromAi = true,
         )
     } ?: emptyList()
 

@@ -362,6 +362,30 @@ class ServicesIntegrationTest {
         assertEquals(1, store.savedPhrases(LanguageCode.ENGLISH).first().size)
     }
 
+    @Test fun theTutorPromptCarriesTheCoursesRuleAndAiCorrectionsNeverCountAsScores() = runBlocking<Unit> {
+        enroll(LanguageCode.ENGLISH, CefrLevel.A2); enableCloud()
+        openai.replies += Result.success("""{"reply":"Hello! What would you like to talk about?"}""")
+        openai.replies += Result.success("""{"reply":"Good choice!","corrections":[{"original":"more cheaper","corrected":"cheaper","explanation":"double comparative","severity":"minor"}]}""")
+        val c = app.conversation(scope, LanguageCode.ENGLISH, TutorRoster.byId("emma")!!, null, topic = "shopping")
+        c.start(); waitFor { c.state.value.turns.isNotEmpty() }
+        val attemptsBefore = store.attempts(LanguageCode.ENGLISH).first().size
+        val mistakesBefore = store.mistakes(LanguageCode.ENGLISH).first().size
+        c.sendText("This shirt is more cheaper than the blue one"); waitFor { c.state.value.turns.size >= 3 }
+        val system = openai.requests.last().system
+        assertTrue("Reference from the app's own course" in system)
+        assertTrue("Grammar \"Comparatives\"" in system, "the comparatives topic is attached for this sentence")
+        val learner = c.state.value.turns.first { it.speaker == com.polyglot.academy.core.model.Speaker.LEARNER }
+        assertTrue(learner.corrections.single().fromAi)
+        assertTrue(store.turns(c.state.value.conversationId).first().first { it.id == learner.id }.corrections.single().fromAi, "kept when stored")
+        // An AI correction is a suggestion: it adds no exercise result, so mastery and the weak points do not change.
+        // It only goes to the coach's error log (for recurring difficulties), marked as coming from a conversation.
+        assertEquals(attemptsBefore, store.attempts(LanguageCode.ENGLISH).first().size)
+        val logged = store.mistakes(LanguageCode.ENGLISH).first()
+        assertEquals(mistakesBefore + 1, logged.size)
+        assertTrue(logged.last().sourceId.startsWith("conversation:"))
+        assertTrue(com.polyglot.academy.core.learning.Weakness.topics(logged, com.polyglot.academy.core.content.Curriculum.of(LanguageCode.ENGLISH), emptyMap(), clock.nowMillis()).isEmpty())
+    }
+
     @Test fun aiSpeakingMissionOpensInCharacterAndPassesWhenTasksAreDone() = runBlocking<Unit> {
         enroll(LanguageCode.ENGLISH, CefrLevel.A1); enableCloud()
         val mission = com.polyglot.academy.core.speaking.SpeakingPath.of("a1_intro")!!

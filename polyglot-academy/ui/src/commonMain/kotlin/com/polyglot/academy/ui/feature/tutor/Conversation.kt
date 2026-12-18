@@ -336,6 +336,12 @@ internal fun CorrectionCard(cr: com.polyglot.academy.core.model.Correction, lang
                 Text(Labels.register(s, it), style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
             }
         }
+        // An AI correction is a suggestion, never a grade (REC-005); the learner can report a wrong one.
+        if (cr.fromAi) {
+            Text(s[K.CORR_AI_SUGGESTION], style = MaterialTheme.typography.labelSmall, color = c.textMuted)
+            com.polyglot.academy.ui.feature.common.ReportContentButton(lang, "ai-correction", "${cr.original} → ${cr.corrected}" +
+                (if (cr.explanation.isNotBlank()) " — ${cr.explanation}" else ""))
+        }
     }
 }
 
@@ -472,6 +478,7 @@ private fun SummaryView(state: ConversationState, lang: LanguageCode) {
                 PolyCard {
                     LearningText(cr.original, lang, style = MaterialTheme.typography.bodyMedium, color = c.error)
                     LearningText(cr.corrected, lang, style = MaterialTheme.typography.bodyLarge, color = c.success)
+                    if (cr.fromAi) Text(s[K.CORR_AI_SUGGESTION], style = MaterialTheme.typography.labelSmall, color = c.textMuted)
                     if (cr.explanation.isNotBlank()) Text(cr.explanation, style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
                     if (cr.isStylistic) Text(s[K.CONV_SUMMARY_OPTIONAL], style = MaterialTheme.typography.labelSmall, color = c.info)
                 }

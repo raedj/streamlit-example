@@ -20,6 +20,8 @@ data class Correction(
     val register: Register? = null,
     /** Error type used by the coach's error log (tense, spelling, …). */
     val category: String? = null,
+    /** Written by an AI model, not by the app's own rules; shown as a suggestion with a report button (REC-005). */
+    val fromAi: Boolean = false,
 )
 
 @Serializable
