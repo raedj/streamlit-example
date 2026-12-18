@@ -290,6 +290,38 @@ class UiFlowTest {
         assertTrue(runBlocking { app.store.attempts(LanguageCode.ENGLISH).first() }.isEmpty())
     }
 
+    @Test fun aWeeklyRetentionCheckIsMeasuredAndShownBesideTheEstimate() = runDesktopComposeUiTest(800, 1700) {
+        val app = TestApp(); app.profile(); app.seedActivity()
+        val en = LanguageCode.ENGLISH
+        // Six words learned ten days ago and not reviewed since.
+        runBlocking {
+            app.clock.current = TEST_NOW - 10 * 86_400_000L
+            val seeded = app.store.states(en).first().map { it.itemId }.toSet()
+            val ids = com.polyglot.academy.core.content.Curriculum.of(en).vocabularyById.keys.filter { it !in seeded }.take(6)
+            ids.forEach { app.services.reviews.addToReview(en, it) }
+            app.services.reviews.cards(en, app.store.states(en).first().filter { it.itemId in ids })
+                .forEach { app.services.reviews.rate(it, com.polyglot.academy.core.model.RecallRating.GOOD, 1_000) }
+            app.clock.current = TEST_NOW
+        }
+        setContent { AppUnderTest(app, listOf(Route.TabRoot(Tab.ME), Route.Progress)) }
+        waitForText("What you actually remembered", timeout = 30_000)
+        onNodeWithText("No check taken yet.").assertExists()
+        onNodeWithText("Start the check").performScrollTo().performClick()
+        repeat(5) { i ->
+            waitForText("Word ${i + 1} of 5")
+            onNodeWithText("I don't remember").performScrollTo().performClick()
+            waitForText("Here it is")
+            onNodeWithText("Continue").performScrollTo().performClick()
+        }
+        waitForText("You remembered 0 of 5")
+        val checks = runBlocking { app.store.currentProfile().retentionChecks }
+        assertEquals(5, checks.size)
+        assertTrue(checks.none { it.correct } && checks.all { it.ageDays == 10 })
+        onNodeWithText("Back to progress").performClick()
+        waitForText("Learned 1–4 weeks ago: 0 of 5 remembered (0%)", substring = true)
+        waitForText("Next check from", substring = true)
+    }
+
     @Test fun theWordCheckIsSavedApartFromPlacement() = runDesktopComposeUiTest(800, 1700) {
         val app = TestApp(); app.profile()
         setContent { AppUnderTest(app, listOf(Route.TabRoot(Tab.ME), Route.WordCheck(LanguageCode.ENGLISH))) }
@@ -481,7 +513,7 @@ class UiFlowTest {
             Route.Courses(), Route.Review, Route.Mistakes, Route.Grammar, Route.Reading, Route.Listening, Route.SentenceListening,
             Route.SentenceWriting, Route.SpeedDrill, Route.GuidedDialogue, Route.Writing, Route.Pronunciation, Route.Letters,
             Route.SpeakingPath, Route.Phrasebook, Route.Vocabulary, Route.Library, Route.Search, Route.Plan, Route.Progress,
-            Route.Scenarios, Route.Settings, Route.History, Route.PrivacyNotice, Route.WordLevels, Route.WordLevel(1),
+            Route.Scenarios, Route.Settings, Route.History, Route.PrivacyNotice, Route.WordLevels, Route.WordLevel(1), Route.RetentionCheck,
         ) + SettingsSection.entries.map { Route.SettingsPage(it) }
         var current by androidx.compose.runtime.mutableStateOf(screens.first())
         setContent { androidx.compose.runtime.key(current) { AppUnderTest(app, listOf(Route.TabRoot(Tab.HOME), current).distinct()) } }

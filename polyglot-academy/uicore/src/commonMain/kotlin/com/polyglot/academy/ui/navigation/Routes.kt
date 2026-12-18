@@ -15,6 +15,8 @@ sealed interface Route {
     data class LessonPlayer(val lessonId: String, val restart: Boolean = false) : Route
     data object Review : Route
     data object Mistakes : Route
+    /** A weekly check of words learned a week or more ago (ADVISORY_BOARD REC-004). */
+    data object RetentionCheck : Route
     data object Grammar : Route
     data class GrammarTopic(val topicId: String) : Route
     data object Reading : Route
@@ -67,7 +69,7 @@ sealed interface Route {
             is Courses -> "courses|${r.trackId.orEmpty()}"
             is LessonOverview -> "lesson|${r.lessonId}"
             is LessonPlayer -> "play|${r.lessonId}|${r.restart}"
-            Review -> "review"; Mistakes -> "mistakes"; Grammar -> "grammar"
+            Review -> "review"; Mistakes -> "mistakes"; Grammar -> "grammar"; RetentionCheck -> "retention"
             is GrammarTopic -> "grammarTopic|${r.topicId}"
             Reading -> "reading"
             is ReadingPassage -> "passage|${r.passageId}"
@@ -100,7 +102,7 @@ sealed interface Route {
                 "courses" -> Courses(arg(1).ifEmpty { null })
                 "lesson" -> LessonOverview(arg(1))
                 "play" -> LessonPlayer(arg(1), arg(2) == "true")
-                "review" -> Review; "mistakes" -> Mistakes; "grammar" -> Grammar
+                "review" -> Review; "mistakes" -> Mistakes; "grammar" -> Grammar; "retention" -> RetentionCheck
                 "grammarTopic" -> GrammarTopic(arg(1))
                 "reading" -> Reading
                 "passage" -> ReadingPassage(arg(1))

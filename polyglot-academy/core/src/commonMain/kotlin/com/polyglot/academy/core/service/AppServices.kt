@@ -76,6 +76,7 @@ class AppServices(
     val achievements = AchievementService(store, store, clock)
     val study = StudyService(store, store, achievements, scheduler, clock, ids)
     val reviews = ReviewService(store, store, scheduler, achievements, clock)
+    val retention = RetentionService(store, store, reviews, scheduler, clock)
     val wordLevels = WordLevelService(store, store, scheduler, clock, ids)
     val drills = DrillService(store, wordLevels, clock, ids)
     val dashboard = DashboardService(store, store, store, store, reviews, study, clock)

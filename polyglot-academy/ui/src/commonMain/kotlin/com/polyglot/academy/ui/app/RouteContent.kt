@@ -58,6 +58,7 @@ fun RouteContent(route: Route) {
         is Route.LessonPlayer -> LessonPlayerScreen(route.lessonId, route.restart)
         Route.Review -> ReviewScreen()
         Route.Mistakes -> MistakesScreen()
+        Route.RetentionCheck -> com.polyglot.academy.ui.feature.practice.RetentionCheckScreen()
         Route.Grammar -> GrammarListScreen()
         is Route.GrammarTopic -> GrammarTopicScreen(route.topicId)
         Route.Reading -> ReadingListScreen()

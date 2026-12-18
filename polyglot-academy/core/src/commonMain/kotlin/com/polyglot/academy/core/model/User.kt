@@ -54,6 +54,8 @@ data class LearnerProfile(
     val streaks: Map<LanguageCode, com.polyglot.academy.core.gamification.StreakState> = emptyMap(),
     /** Interests used for AI-generated stories and conversation topics. */
     val interests: List<String> = emptyList(),
+    /** Answers from retention checks (ADVISORY_BOARD REC-004), latest few hundred per language. */
+    val retentionChecks: List<com.polyglot.academy.core.analytics.RetentionCheck> = emptyList(),
 ) {
     fun enrollment(code: LanguageCode): LanguageEnrollment? = learningLanguages.firstOrNull { it.language == code }
     val activeEnrollment: LanguageEnrollment? get() = enrollment(activeLearningLanguage)

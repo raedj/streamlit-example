@@ -45,15 +45,20 @@ class ReviewService(
     /** Due cards, learning steps first, then overdue reviews (most overdue first), then new cards up to [newLimit]. */
     suspend fun dueQueue(language: LanguageCode, limit: Int = 30, newLimit: Int = 10): List<ReviewCard> {
         val now = clock.nowMillis()
-        val items = resolve(language)
-        val phrases = vocabulary.savedPhrases(language).first().associateBy { it.id }
         val states = reviews.states(language).first().filter { scheduler.isDue(it, now) }
-        val wordList = if (states.any { it.itemId !in items && it.itemId !in phrases && !it.isSentenceCard }) WordLists.load(language).byId else emptyMap()
-        val sentences = if (states.any { it.isSentenceCard }) Curriculum.of(language).lessons.flatMap { it.exercises }.associateBy { it.id } else emptyMap()
         val learning = states.filter { it.phase == ReviewPhase.LEARNING || it.phase == ReviewPhase.RELEARNING }.sortedBy { it.dueAtMillis }
         val due = states.filter { it.phase == ReviewPhase.REVIEW }.sortedBy { it.dueAtMillis }
         val fresh = states.filter { it.phase == ReviewPhase.NEW }.take(newLimit)
-        return (learning + due + fresh).mapNotNull { s -> card(s, items, phrases, wordList, sentences) }.take(limit)
+        return cards(language, learning + due + fresh).take(limit)
+    }
+
+    /** Cards for [states], in order; items whose content no longer exists are left out. */
+    suspend fun cards(language: LanguageCode, states: List<ReviewState>): List<ReviewCard> {
+        val items = resolve(language)
+        val phrases = vocabulary.savedPhrases(language).first().associateBy { it.id }
+        val wordList = if (states.any { it.itemId !in items && it.itemId !in phrases && !it.isSentenceCard }) WordLists.load(language).byId else emptyMap()
+        val sentences = if (states.any { it.isSentenceCard }) Curriculum.of(language).lessons.flatMap { it.exercises }.associateBy { it.id } else emptyMap()
+        return states.mapNotNull { s -> card(s, items, phrases, wordList, sentences) }
     }
 
     suspend fun dueCount(language: LanguageCode): Int {

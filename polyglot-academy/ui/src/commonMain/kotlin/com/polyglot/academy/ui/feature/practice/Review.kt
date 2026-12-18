@@ -361,3 +361,51 @@ fun MistakesScreen() {
     }
 }
 
+/**
+ * A weekly retention check (ADVISORY_BOARD REC-004): a few words learned a week or more ago, each written from
+ * its meaning. Every answer is also an ordinary review of the word.
+ */
+@Composable
+fun RetentionCheckScreen() {
+    val app = LocalApp.current
+    val s = LocalStrings.current
+    val lang = app.profile.activeLearningLanguage
+    val loader = rememberLoader(lang) { app.services.retention.build(lang) }
+    ScrollScreen(s[K.RETCHECK_SCREEN_TITLE]) {
+        LoadContent(loader) { items -> RetentionSession(items, lang) }
+    }
+}
+
+@Composable
+private fun RetentionSession(items: List<com.polyglot.academy.core.service.RetentionCard>, lang: LanguageCode) {
+    val app = LocalApp.current
+    val s = LocalStrings.current
+    val c = PolyglotTheme.colors
+    val scope = rememberCoroutineScope()
+    val speaker = rememberSpeaker(s)
+    var position by remember(items) { mutableIntStateOf(0) }
+    var remembered by remember(items) { mutableIntStateOf(0) }
+    var shownAt by remember(items) { mutableStateOf(app.services.clock.nowMillis()) }
+    if (items.isEmpty()) {
+        StateMessage(s[K.RETCHECK_SCREEN_TITLE], s[K.RETCHECK_NOT_READY], action = s[K.RETCHECK_BACK], onAction = { app.nav.pop() })
+        return
+    }
+    if (position >= items.size) {
+        StateMessage(s.f(K.RETCHECK_DONE, remembered, items.size), s[K.RETCHECK_DONE_NOTE],
+            illustration = { HeroIllustration(HeroKind.SUCCESS, s[K.ILLUSTRATION], size = 140.dp) },
+            action = s[K.RETCHECK_BACK], onAction = { app.nav.pop() })
+        return
+    }
+    val item = items[position]
+    Text(s.f(K.RETCHECK_PROGRESS, position + 1, items.size), style = MaterialTheme.typography.labelLarge, color = c.textSecondary)
+    val others = remember(items) { items.map { it.card.front }.filter { it.isNotBlank() } }
+    androidx.compose.runtime.key(position) {
+        WordRecall(item.card, lang, others, speaker) { r ->
+            scope.launch {
+                app.services.retention.answer(item, r, app.services.clock.nowMillis() - shownAt)
+                if (r != RecallRating.AGAIN) remembered++
+                position++; shownAt = app.services.clock.nowMillis()
+            }
+        }
+    }
+}

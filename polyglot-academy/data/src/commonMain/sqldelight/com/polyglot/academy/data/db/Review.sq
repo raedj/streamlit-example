@@ -41,6 +41,9 @@ DELETE FROM review_state WHERE item_id = ?;
 insertLog:
 INSERT INTO review_log(item_id, language, reviewed_at, rating, previous_interval, new_interval, response_ms) VALUES (?, ?, ?, ?, ?, ?, ?);
 
+firstReviews:
+SELECT item_id, MIN(reviewed_at) AS first_at FROM review_log WHERE language = ? GROUP BY item_id;
+
 logCount:
 SELECT COUNT(*) FROM review_log WHERE language = ?;
 

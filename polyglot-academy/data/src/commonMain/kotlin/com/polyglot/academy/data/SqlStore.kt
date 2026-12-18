@@ -240,6 +240,10 @@ class SqlStore(
 
     override suspend fun remove(itemId: String) = withContext(io) { rq.deleteState(itemId); Unit }
 
+    override suspend fun firstReviewedAt(language: LanguageCode): Map<String, Long> = withContext(io) {
+        rq.firstReviews(language.name).executeAsList().mapNotNull { r -> r.first_at?.let { r.item_id to it } }.toMap()
+    }
+
     // ---------------- Vocabulary ----------------
     override fun userVocabulary(language: LanguageCode): Flow<List<VocabularyItem>> =
         lq.vocabularyForLanguage(language.name).asFlow().mapToList(io).map { l -> l.mapNotNull { runCatching { storeJson.decodeFromString(VocabularyItem.serializer(), it.item_json) }.getOrNull() } }

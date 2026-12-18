@@ -39,6 +39,7 @@ import com.polyglot.academy.ui.designsystem.HeroKind
 import com.polyglot.academy.ui.designsystem.LevelBadge
 import com.polyglot.academy.ui.designsystem.LineChart
 import com.polyglot.academy.ui.designsystem.PolyCard
+import com.polyglot.academy.ui.designsystem.PrimaryButton
 import com.polyglot.academy.ui.designsystem.PolyglotTheme
 import com.polyglot.academy.ui.designsystem.SectionHeader
 import com.polyglot.academy.ui.designsystem.Segment
@@ -51,7 +52,8 @@ import com.polyglot.academy.ui.i18n.Labels
 import com.polyglot.academy.ui.i18n.LocalStrings
 import kotlinx.coroutines.flow.first
 
-data class ProgressData(val summary: LearningSummary, val minutes28: List<com.polyglot.academy.core.analytics.DailyValue>, val assessments: List<AssessmentResult>, val hasData: Boolean, val wordChecks: List<AssessmentResult> = emptyList())
+data class ProgressData(val summary: LearningSummary, val minutes28: List<com.polyglot.academy.core.analytics.DailyValue>, val assessments: List<AssessmentResult>, val hasData: Boolean, val wordChecks: List<AssessmentResult> = emptyList(),
+    val retention: com.polyglot.academy.core.service.RetentionStatus? = null)
 
 @Composable
 fun ProgressScreen() {
@@ -69,7 +71,8 @@ fun ProgressScreen() {
             st.lessonProgress(lang).first().values.count { it.completions > 0 }, st.learnerTurnCount(lang), now)
         val results = st.assessments(lang).first()
         ProgressData(summary, calc.minutesByDay(sessions, now.toLocalDate(), 28), results.filter { it.kind == com.polyglot.academy.core.model.AssessmentKind.DIAGNOSTIC },
-            sessions.isNotEmpty() || attempts.isNotEmpty(), results.filter { it.kind == com.polyglot.academy.core.model.AssessmentKind.PROGRESS_CHECK })
+            sessions.isNotEmpty() || attempts.isNotEmpty(), results.filter { it.kind == com.polyglot.academy.core.model.AssessmentKind.PROGRESS_CHECK },
+            app.services.retention.status(lang))
     }
     ScrollScreen(s[K.PROGRESS_TITLE]) {
         Text(Labels.language(s, lang), style = MaterialTheme.typography.bodyLarge, color = PolyglotTheme.colors.textSecondary)
@@ -131,6 +134,7 @@ fun ProgressScreen() {
                 StackedBar(segments, segments.joinToString { "${it.label} ${it.value}" })
                 Text(s[K.PROGRESS_RETENTION_NOTE], style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
             }
+            data.retention?.let { RetentionResults(it) }
 
             SectionHeader(s[K.PROGRESS_FORECAST])
             PolyCard {
@@ -172,6 +176,38 @@ fun ProgressScreen() {
             }
             SectionHeader(s[K.PROGRESS_DEFINITIONS])
             Text(s[K.PROGRESS_DEFINITIONS_BODY], style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
+        }
+    }
+}
+
+/** Measured retention from the weekly checks, next to the schedule's estimate (ADVISORY_BOARD REC-004). */
+@Composable
+private fun RetentionResults(status: com.polyglot.academy.core.service.RetentionStatus) {
+    val app = LocalApp.current
+    val s = LocalStrings.current
+    val c = PolyglotTheme.colors
+    SectionHeader(s[K.RETCHECK_TITLE])
+    PolyCard {
+        Text(s[K.RETCHECK_INTRO], style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
+        if (status.bands.isEmpty()) Text(s[K.RETCHECK_NONE], style = MaterialTheme.typography.bodyMedium)
+        status.bands.forEach { b ->
+            val band = s[when (b.band) {
+                com.polyglot.academy.core.analytics.RetentionBand.WEEK -> K.RETCHECK_BAND_WEEK
+                com.polyglot.academy.core.analytics.RetentionBand.MONTH -> K.RETCHECK_BAND_MONTH
+                com.polyglot.academy.core.analytics.RetentionBand.QUARTER -> K.RETCHECK_BAND_QUARTER
+            }]
+            Text(if (b.answered >= com.polyglot.academy.core.analytics.RetentionProbe.MIN_FOR_SHARE)
+                s.f(K.RETCHECK_BAND_VALUE, band, b.remembered, b.answered, (b.actual * 100).toInt(), (b.predicted * 100).toInt())
+            else s.f(K.RETCHECK_BAND_FEW, band, b.remembered, b.answered), style = MaterialTheme.typography.bodyMedium)
+        }
+        when {
+            status.ready -> {
+                Text(s.f(K.RETCHECK_READY, status.candidates.coerceAtMost(com.polyglot.academy.core.analytics.RetentionProbe.ITEMS)), style = MaterialTheme.typography.bodyMedium, color = c.primary)
+                PrimaryButton(s[K.RETCHECK_START], { app.nav.push(com.polyglot.academy.ui.navigation.Route.RetentionCheck) }, Modifier.fillMaxWidth())
+            }
+            status.nextAtMillis > app.services.clock.nowMillis() ->
+                Text(s.f(K.RETCHECK_NEXT, status.nextAtMillis.toLocalDate().toString()), style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
+            else -> Text(s[K.RETCHECK_WAIT_WORDS], style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
         }
     }
 }
