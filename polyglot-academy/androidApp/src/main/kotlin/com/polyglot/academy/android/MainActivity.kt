@@ -44,7 +44,9 @@ class MainActivity : ComponentActivity(), PlatformUi {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         val app = application as PolyglotApplication
-        setContent { PolyglotApp(app.services, this) }
+        // A notification or the widget can open the due reviews or the next lesson directly (ADVISORY_BOARD REC-019).
+        val start = if (savedInstanceState == null) com.polyglot.academy.ui.navigation.DeepLink.stack(intent?.getStringExtra(com.polyglot.academy.ui.navigation.DeepLink.EXTRA)) else null
+        setContent { PolyglotApp(app.services, this, start) }
     }
 
     /** Leaving the app is when progress has usually changed, so the widget is brought up to date. */
@@ -151,3 +153,12 @@ class MainActivity : ComponentActivity(), PlatformUi {
 
     override val urduFont =androidx.compose.ui.text.font.FontFamily(androidx.compose.ui.text.font.Font(R.font.noto_nastaliq_urdu))
 }
+
+/** Opens the app at [link] (see DeepLink), on a fresh task so the stack starts from the home screen. */
+internal fun openAppIntent(context: android.content.Context, link: String?): Intent =
+    Intent(context, MainActivity::class.java).apply {
+        if (link != null) {
+            putExtra(com.polyglot.academy.ui.navigation.DeepLink.EXTRA, link)
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+        }
+    }

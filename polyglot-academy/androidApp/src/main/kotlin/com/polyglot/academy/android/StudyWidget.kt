@@ -35,21 +35,21 @@ class StudyWidget : AppWidgetProvider() {
                     val summary = runCatching { app.services.widget.summary() }.getOrNull()
                     val language = runCatching { app.services.store.currentProfile().interfaceLanguage }.getOrNull()
                     val lines = WidgetText.lines(summary, Localizer(language ?: com.polyglot.academy.core.model.LanguageCode.ARABIC))
-                    manager.updateAppWidget(ids, views(context, lines))
+                    manager.updateAppWidget(ids, views(context, lines, summary?.let { com.polyglot.academy.ui.navigation.DeepLink.forStudy(it.dueReviews, it.nextLessonId) }))
                 } finally {
                     done()
                 }
             }
         }
 
-        private fun views(context: Context, lines: WidgetLines): RemoteViews = RemoteViews(context.packageName, R.layout.widget_study).apply {
+        private fun views(context: Context, lines: WidgetLines, link: String?): RemoteViews = RemoteViews(context.packageName, R.layout.widget_study).apply {
             setTextViewText(R.id.widget_title, lines.title)
             setTextViewText(R.id.widget_progress, lines.progress)
             text(R.id.widget_next, lines.next)
             text(R.id.widget_word_label, lines.wordLabel)
             text(R.id.widget_word, lines.word)
             text(R.id.widget_meaning, lines.meaning)
-            val open = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+            val open = PendingIntent.getActivity(context, 0, openAppIntent(context, link), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             setOnClickPendingIntent(R.id.widget_root, open)
         }
 

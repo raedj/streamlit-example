@@ -301,7 +301,8 @@ internal fun openRecommendation(app: AppScope, rec: Recommendation, snap: Dashbo
     when (rec.kind) {
         RecommendationKind.REVIEW_DUE -> nav.push(Route.Review)
         RecommendationKind.MISTAKE_REVIEW -> nav.push(Route.Mistakes)
-        RecommendationKind.CONTINUE_LESSON, RecommendationKind.NEXT_LESSON -> rec.referenceId?.let { nav.push(Route.LessonOverview(it)) }
+        // One tap from the home screen to the first exercise (ADVISORY_BOARD REC-019); the overview stays one tap away in the course.
+        RecommendationKind.CONTINUE_LESSON, RecommendationKind.NEXT_LESSON -> rec.referenceId?.let { nav.push(Route.LessonPlayer(it)) }
         RecommendationKind.SKILL_PRACTICE -> nav.push(skillRoute(rec.skill))
         RecommendationKind.CONVERSATION -> {
             val tutor = TutorRoster.byId(snap.profile.preferredTutorId)?.takeIf { it.teaches(snap.language) } ?: TutorRoster.defaultFor(snap.language, snap.level ?: com.polyglot.academy.core.model.CefrLevel.A1)

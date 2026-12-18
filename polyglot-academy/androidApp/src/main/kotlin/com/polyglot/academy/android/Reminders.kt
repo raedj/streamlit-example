@@ -63,7 +63,9 @@ object Reminders {
         if (iso !in daysOf(p.getString("days", "1,2,3,4,5,6,7")) || inQuiet) return
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
         nm.createNotificationChannel(NotificationChannel(CHANNEL, context.getString(R.string.reminder_channel), NotificationManager.IMPORTANCE_DEFAULT))
-        val open = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        // With words due, the reminder opens the review itself (ADVISORY_BOARD REC-019).
+        val link = com.polyglot.academy.ui.navigation.DeepLink.REVIEW.takeIf { dueReviews > 0 }
+        val open = PendingIntent.getActivity(context, 0, openAppIntent(context, link), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val n = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_launcher)
             .setContentTitle(context.getString(R.string.reminder_title))

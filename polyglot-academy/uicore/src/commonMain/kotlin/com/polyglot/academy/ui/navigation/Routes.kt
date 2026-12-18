@@ -134,3 +134,31 @@ sealed interface Route {
         }.getOrNull()
     }
 }
+
+/**
+ * Where a notification or the home-screen widget opens the app (ADVISORY_BOARD REC-019): straight into the
+ * due reviews or the next lesson, with the home screen underneath for Back.
+ */
+object DeepLink {
+    const val EXTRA = "polyglot.open"
+    const val REVIEW = "review"
+    private const val LESSON = "lesson:"
+
+    fun lesson(id: String) = LESSON + id
+
+    /** Due reviews first, then the lesson to continue or start; null opens the home screen. */
+    fun forStudy(dueReviews: Int, lessonId: String?): String? = when {
+        dueReviews > 0 -> REVIEW
+        lessonId != null -> lesson(lessonId)
+        else -> null
+    }
+
+    fun stack(value: String?): List<Route>? {
+        val home = Route.TabRoot(Tab.HOME)
+        return when {
+            value == REVIEW -> listOf(home, Route.Review)
+            value != null && value.startsWith(LESSON) && value.length > LESSON.length -> listOf(home, Route.LessonPlayer(value.removePrefix(LESSON)))
+            else -> null
+        }
+    }
+}

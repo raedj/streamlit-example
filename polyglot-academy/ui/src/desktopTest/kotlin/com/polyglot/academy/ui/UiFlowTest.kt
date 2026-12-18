@@ -278,6 +278,19 @@ class UiFlowTest {
         waitForText("Correct!")
     }
 
+    @Test fun theHomeSuggestionOpensTheLessonItselfInOneTap() = runDesktopComposeUiTest(800, 1700) {
+        val app = TestApp(); app.profile()
+        val lesson = com.polyglot.academy.core.content.Curriculum.of(LanguageCode.ENGLISH).lessonsById.getValue("en_l_greetings")
+        val index = lesson.exercises.indexOfFirst { it.id.contains(com.polyglot.academy.core.model.WORD_RECALL_MARK) }
+        runBlocking { app.services.study.saveResumePoint(lesson, index) }
+        setContent { AppUnderTest(app, listOf(Route.TabRoot(Tab.HOME))) }
+        waitForText("Continue ·", substring = true, timeout = 30_000)
+        onNodeWithText("Continue ·", substring = true).performClick()
+        // The exercise itself, not the lesson overview in between (ADVISORY_BOARD REC-019).
+        waitForText("Build it by tapping")
+        assertTrue(onAllNodesWithText("Start lesson").fetchSemanticsNodes().isEmpty())
+    }
+
     @Test fun theGrammarRuleComesRightBeforeTheExercisesThatUseIt() = runDesktopComposeUiTest(800, 1700) {
         val app = TestApp(); app.profile()
         val lesson = com.polyglot.academy.core.content.Curriculum.of(LanguageCode.ENGLISH).lessonsById.getValue("en_l_greetings")

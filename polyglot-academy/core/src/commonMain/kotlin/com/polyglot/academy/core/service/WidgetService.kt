@@ -16,6 +16,8 @@ data class WidgetSummary(
     val nextLessonTitle: Gloss?,
     val word: WidgetWord?,
     val isNewLearner: Boolean,
+    /** The lesson to continue or start, for opening it in one tap. */
+    val nextLessonId: String? = null,
 )
 
 /** Builds the widget's content from the same stored activity as the home screen; nothing is invented. */
@@ -32,6 +34,7 @@ class WidgetService(
                 WidgetWord(card.front, card.pronunciation?.takeIf { showReading }, card.back)
             }
         } else null
-        return WidgetSummary(d.language, d.minutesToday, d.dailyGoalMinutes, d.dueReviews, (d.interruptedLesson ?: d.nextLesson)?.title, word, d.isNewLearner)
+        val lesson = d.interruptedLesson ?: d.nextLesson
+        return WidgetSummary(d.language, d.minutesToday, d.dailyGoalMinutes, d.dueReviews, lesson?.title, word, d.isNewLearner, lesson?.id)
     }
 }
