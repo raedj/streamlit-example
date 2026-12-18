@@ -132,6 +132,8 @@ sealed interface Exercise {
         val promptGloss: Gloss? = null,
         /** When set, shown instead of [options] in the learner's explanation language. */
         val optionGlosses: List<Gloss>? = null,
+        /** Why each wrong option is wrong, shown under the option the learner picked; null for the correct one. */
+        val optionNotes: List<Gloss?>? = null,
     ) : Exercise
 
     @Serializable

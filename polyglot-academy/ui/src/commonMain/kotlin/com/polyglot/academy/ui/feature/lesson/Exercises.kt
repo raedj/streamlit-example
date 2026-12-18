@@ -243,7 +243,8 @@ private fun MultipleChoiceView(e: Exercise.MultipleChoice, ctx: ExerciseContext,
         val state = when {
             !answered -> null
             i == e.correctIndex -> s[K.FEEDBACK_CORRECT]
-            i == selected -> s[K.FEEDBACK_INCORRECT]
+            // A wrong pick says why, when the question knows (the word whose meaning it was, or what the word means).
+            i == selected -> e.optionNotes?.getOrNull(i)?.let { s[K.FEEDBACK_INCORRECT] + " · " + ctx.gloss(it) } ?: s[K.FEEDBACK_INCORRECT]
             else -> null
         }
         ChoiceCard(

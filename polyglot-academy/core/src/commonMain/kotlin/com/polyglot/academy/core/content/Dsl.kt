@@ -91,6 +91,7 @@ internal class LessonFactory(private val lang: LanguageCode, private val allVoca
                 "${fullId}_mc_${item.id}", Skill.VOCABULARY, Instr.meaning, prompt = item.term,
                 options = options.map { it.meaning.en }, correctIndex = options.indexOf(item), difficulty = 1,
                 optionGlosses = options.map { it.meaning },
+                optionNotes = ChoiceNotes.forMeanings(options.map { it.term }, options.indexOf(item)),
             )
         }
         // Producing the word strengthens memory more than picking it from a list.
@@ -102,6 +103,7 @@ internal class LessonFactory(private val lang: LanguageCode, private val allVoca
             exercises += Exercise.MultipleChoice(
                 "${fullId}_listen_${item.id}", Skill.LISTENING, Instr.listen, prompt = "🔊",
                 options = options.map { it.term }, correctIndex = options.indexOf(item), difficulty = 2, audioText = item.term,
+                optionNotes = ChoiceNotes.forWords(options.map { it.term }, options.map { it.meaning }, options.indexOf(item)),
             )
         }
         if (lang == LanguageCode.MANDARIN) {

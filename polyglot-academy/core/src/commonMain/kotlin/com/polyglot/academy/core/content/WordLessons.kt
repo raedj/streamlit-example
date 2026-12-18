@@ -68,6 +68,7 @@ object WordLessons {
             exercises += Exercise.MultipleChoice(
                 "${id}_mc_${e.id}", Skill.VOCABULARY, Instr.meaning, prompt = e.term,
                 options = options.map { it.meaning.en }, correctIndex = options.indexOf(e), difficulty = 1, optionGlosses = options.map { it.meaning },
+                optionNotes = ChoiceNotes.forMeanings(options.map { it.term }, options.indexOf(e)),
             )
         }
         words.filterIndexed { i, _ -> i % 3 == 1 }.forEach { e ->
@@ -79,6 +80,7 @@ object WordLessons {
             exercises += Exercise.MultipleChoice(
                 "${id}_listen_${e.id}", Skill.LISTENING, Instr.listen, prompt = "🔊",
                 options = options.map { it.term }, correctIndex = options.indexOf(e), difficulty = 2, audioText = e.term,
+                optionNotes = ChoiceNotes.forWords(options.map { it.term }, options.map { it.meaning }, options.indexOf(e)),
             )
         }
         if (lang != LanguageCode.MANDARIN) {
