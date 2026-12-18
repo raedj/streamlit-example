@@ -40,6 +40,7 @@ import com.polyglot.academy.core.util.TimeSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -51,7 +52,7 @@ enum class RealtimeReadiness { NO_KEY, NO_CONSENT, OFFLINE, READY }
 
 enum class RealtimeStatus { IDLE, CONNECTING, LIVE, ENDED, FAILED }
 
-enum class RealtimeProblem { NO_KEY, NO_CONSENT, OFFLINE, MICROPHONE, PERMISSION, NO_SPEAKER, CONNECTION, SERVER }
+enum class RealtimeProblem { NO_KEY, NO_CONSENT, OFFLINE, MICROPHONE, PERMISSION, NO_SPEAKER, CONNECTION, SERVER, DAILY_LIMIT }
 
 data class RealtimeState(
     val status: RealtimeStatus = RealtimeStatus.IDLE,
@@ -127,6 +128,9 @@ class RealtimeController internal constructor(
     private var micJob: Job? = null
     private var readJob: Job? = null
     private var opened = false
+    private var secondsLeft: Long? = null
+    private var liveSince: Long? = null
+    private var limitJob: Job? = null
     private var startedAt = 0L
     private var speechStartedAt: Long? = null
     private var lastSpeechMillis: Long? = null
@@ -143,7 +147,11 @@ class RealtimeController internal constructor(
                 else -> RealtimeProblem.MICROPHONE
             }
         }
-        if (problem != null) { _state.update { it.copy(status = RealtimeStatus.FAILED, problem = problem) }; return@launch }
+        // The learner's own daily limit on voice-call minutes (ADVISORY_BOARD REC-016).
+        val budget = providers.budgetStatus()
+        val limited = problem ?: RealtimeProblem.DAILY_LIMIT.takeIf { budget.voiceReached }
+        if (limited != null) { _state.update { it.copy(status = RealtimeStatus.FAILED, problem = limited) }; return@launch }
+        secondsLeft = budget.voiceSecondsLeft
         val out = output.open(OpenAiRealtimeProtocol.SAMPLE_RATE)
         if (out == null) { _state.update { it.copy(status = RealtimeStatus.FAILED, problem = RealtimeProblem.NO_SPEAKER) }; return@launch }
         sink = out
@@ -198,7 +206,9 @@ class RealtimeController internal constructor(
                 when (val e = OpenAiRealtimeProtocol.parse(raw) ?: return@collect) {
                     RealtimeEvent.SessionReady -> if (!opened) {
                         opened = true
+                        liveSince = clock.nowMillis()
                         _state.update { it.copy(status = RealtimeStatus.LIVE) }
+                        secondsLeft?.let { left -> limitJob = scope.launch { delay(left * 1000); fail(RealtimeProblem.DAILY_LIMIT, null) } }
                         ws.send(OpenAiRealtimeProtocol.createResponse())
                         startMic(ws)
                     }
@@ -314,7 +324,10 @@ Respond ONLY with JSON: {"corrections":[{"original":"","corrected":"","explanati
         if (prev.status == RealtimeStatus.ENDED || (prev.status == RealtimeStatus.FAILED && problem == null)) return
         _state.update { it.copy(status = status, problem = problem ?: it.problem, serverMessage = message ?: it.serverMessage, tutorSpeaking = false, learnerSpeaking = false, micLevel = 0f) }
         micJob?.cancel(); micJob = null
+        limitJob?.takeIf { it != kotlin.coroutines.coroutineContext[Job] }?.cancel(); limitJob = null
         runCatching { socket?.close() }; socket = null
+        // Only time with the call open is counted against the daily voice limit.
+        liveSince?.let { since -> liveSince = null; providers.recordVoice((clock.nowMillis() - since) / 1000) }
         sink?.close(); sink = null
         if (prev.conversationId.isNotEmpty()) {
             val learner = prev.turns.count { it.speaker == Speaker.LEARNER }

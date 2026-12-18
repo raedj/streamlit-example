@@ -128,6 +128,7 @@ fun LiveVoiceScreen(tutorId: String, topic: String?) {
                 RealtimeProblem.NO_SPEAKER -> s[K.LIVE_ERR_SPEAKER] to null
                 RealtimeProblem.CONNECTION -> s.f(K.LIVE_ERR_CONNECTION, st.serverMessage.orEmpty()) to SettingsSection.VOICE
                 RealtimeProblem.SERVER -> s.f(K.LIVE_ERR_SERVER, st.serverMessage.orEmpty()) to SettingsSection.VOICE
+                RealtimeProblem.DAILY_LIMIT -> s[K.LIVE_ERR_DAILY_LIMIT] to SettingsSection.PROVIDERS
             }
             if (section != null) Banner(BannerKind.WARNING, msg, action = s[K.PRON_DETAIL_SET_UP], onAction = { app.nav.push(Route.SettingsPage(section)) })
             else Banner(BannerKind.WARNING, msg)

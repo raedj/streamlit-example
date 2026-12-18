@@ -128,6 +128,8 @@ data class AppSettings(
     val letterPositions: Map<LanguageCode, Int> = emptyMap(),
     /** Opt-in screen counts for a trial with testers; off and empty by default (UsageLogService). */
     val usageLog: UsageLog = UsageLog(),
+    /** Daily use of cloud AI and the learner's optional limits (ADVISORY_BOARD REC-016). */
+    val cloudBudget: com.polyglot.academy.core.ai.CloudBudget = com.polyglot.academy.core.ai.CloudBudget(),
 )
 
 /** Per day, how often each screen was opened ("screen:Review" -> 3). No text, no content, no ids. */

@@ -4,6 +4,10 @@ import com.polyglot.academy.core.ai.AiCapability
 import com.polyglot.academy.core.ai.AiOutcome
 import com.polyglot.academy.core.ai.AiProvider
 import com.polyglot.academy.core.ai.AiService
+import com.polyglot.academy.core.ai.BudgetStatus
+import com.polyglot.academy.core.ai.CloudBudgets
+import com.polyglot.academy.core.model.ProviderLocation
+import com.polyglot.academy.core.util.toLocalDate
 import com.polyglot.academy.core.ai.ChatRequest
 import com.polyglot.academy.core.ai.ConnectionStatus
 import com.polyglot.academy.core.ai.ConnectionTestResult
@@ -79,14 +83,43 @@ class ProviderService(
     }
 
     suspend fun execute(capability: AiCapability, request: ChatRequest, perItemCloudConsent: Boolean = false): AiOutcome {
-        val outcome = service.execute(capability, request, routingContext(perItemCloudConsent, capability))
+        val ctx = routingContext(perItemCloudConsent, capability)
+        val budget = budgetStatus()
+        // Past the learner's daily limit, cloud providers are left out; a local server or on-device model may still answer.
+        val effective = if (!budget.tokensReached) ctx else ctx.copy(configs = ctx.configs.mapValues { (id, c) ->
+            if (ProviderCatalog.of(id).location == ProviderLocation.CLOUD) c.copy(enabled = false) else c
+        })
+        val outcome = service.execute(capability, request, effective)
         if (outcome is AiOutcome.Success) {
             val c = configs.current().getValue(outcome.response.providerId)
             configs.save(c.copy(requestCount = c.requestCount + 1,
                 approxTokensUsed = c.approxTokensUsed + (outcome.response.inputTokens ?: 0) + (outcome.response.outputTokens ?: 0)))
+            if (ProviderCatalog.of(outcome.response.providerId).location == ProviderLocation.CLOUD) {
+                val (tokens, estimated) = CloudBudgets.tokensOf(outcome.response, request)
+                profiles.updateSettings { it.copy(cloudBudget = CloudBudgets.addRequest(it.cloudBudget, today(), tokens, estimated)) }
+            }
         }
+        if (outcome is AiOutcome.Failure && budget.tokensReached && outcome.attempts.isEmpty() && outcome.error is com.polyglot.academy.core.ai.AiError.NoProviderAvailable)
+            return AiOutcome.Failure(com.polyglot.academy.core.ai.AiError.DailyLimitReached(budget.tokenLimit ?: 0), emptyList())
         return outcome
     }
+
+    private fun today(): String = clock.nowMillis().toLocalDate().toString()
+
+    /** Today's cloud use against the learner's limits. */
+    suspend fun budgetStatus(): BudgetStatus = CloudBudgets.status(profiles.currentSettings().cloudBudget, today())
+
+    /** Recent days of cloud use, newest first. */
+    suspend fun budgetDays(): List<Pair<String, com.polyglot.academy.core.ai.CloudDay>> =
+        profiles.currentSettings().cloudBudget.days.toList().sortedByDescending { it.first }
+
+    /** Sets the daily limits; null removes a limit. */
+    suspend fun setLimits(tokens: Long?, voiceMinutes: Int?) = profiles.updateSettings {
+        it.copy(cloudBudget = it.cloudBudget.copy(dailyTokenLimit = tokens?.takeIf { t -> t > 0 }, dailyVoiceMinutes = voiceMinutes?.takeIf { m -> m > 0 }))
+    }
+
+    /** Adds the length of a live voice call to today's use. */
+    suspend fun recordVoice(seconds: Long) = profiles.updateSettings { it.copy(cloudBudget = CloudBudgets.addVoice(it.cloudBudget, today(), seconds)) }
 
     /** Runs a real request; the provider is only marked VERIFIED when it actually answered. */
     suspend fun testConnection(id: ProviderId): ConnectionTestResult {

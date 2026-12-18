@@ -330,6 +330,7 @@ private fun ProvidersPage() {
             Text(status.first, style = MaterialTheme.typography.labelLarge, color = status.second)
         }
     }
+    CloudUsage()
     FeatureProviders(configs, keys, preferred)
 }
 
@@ -830,4 +831,45 @@ private fun AboutPage() {
     Text(s.f(K.ABOUT_VERSION, app.platformUi.appVersion), color = c.textSecondary)
     Text(s.f(K.ABOUT_PLATFORM, app.services.platform.platformName), color = c.textSecondary)
     listOf(K.ABOUT_BODY, K.ABOUT_AI, K.ABOUT_LEVELS, K.ABOUT_LICENSES).forEach { Text(s[it], style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 4.dp)) }
+}
+
+/** Today's cloud AI use and the learner's optional daily limits (ADVISORY_BOARD REC-016). */
+@Composable
+private fun CloudUsage() {
+    val app = LocalApp.current
+    val s = LocalStrings.current
+    val c = PolyglotTheme.colors
+    val scope = rememberCoroutineScope()
+    val budget = app.settings.cloudBudget
+    val today = app.services.clock.nowMillis().toLocalDate().toString()
+    val st = com.polyglot.academy.core.ai.CloudBudgets.status(budget, today)
+    fun minutes(seconds: Long) = ((seconds + 59) / 60).toString()
+    fun grouped(n: Long) = n.toString().reversed().chunked(3).joinToString(",").reversed()
+    SectionHeader(s[K.BUDGET_TITLE])
+    PolyCard {
+        Text(s.f(K.BUDGET_TODAY, grouped(st.tokensUsed), st.day.requests, minutes(st.day.voiceSeconds)), style = MaterialTheme.typography.bodyMedium)
+        if (st.day.estimatedTokens > 0) Text(s.f(K.BUDGET_ESTIMATED, grouped(st.day.estimatedTokens)), style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
+        when {
+            st.tokensReached -> Banner(BannerKind.ERROR, s[K.BUDGET_REACHED])
+            st.tokensWarning -> Banner(BannerKind.WARNING, s.f(K.BUDGET_WARN, ((st.tokenShare ?: 0.0) * 100).toInt()))
+        }
+        when {
+            st.voiceReached -> Banner(BannerKind.ERROR, s[K.BUDGET_VOICE_REACHED])
+            st.voiceWarning -> Banner(BannerKind.WARNING, s.f(K.BUDGET_VOICE_WARN, ((st.voiceShare ?: 0.0) * 100).toInt()))
+        }
+        Text(s[K.BUDGET_TOKEN_LIMIT], style = MaterialTheme.typography.titleSmall)
+        ChipGroup(listOf<Long?>(null, 20_000, 50_000, 100_000, 250_000, 1_000_000), setOf(budget.dailyTokenLimit), { it?.let(::grouped) ?: s[K.BUDGET_NONE] },
+            { v -> scope.launch { app.services.providers.setLimits(v, budget.dailyVoiceMinutes) } })
+        Text(s[K.BUDGET_VOICE_LIMIT], style = MaterialTheme.typography.titleSmall)
+        ChipGroup(listOf<Int?>(null, 5, 10, 20, 30, 60), setOf(budget.dailyVoiceMinutes), { it?.toString() ?: s[K.BUDGET_NONE] },
+            { v -> scope.launch { app.services.providers.setLimits(budget.dailyTokenLimit, v) } })
+        Text(s[K.BUDGET_NOTE], style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
+        val recent = budget.days.toList().sortedByDescending { it.first }.filter { it.first != today }.take(6)
+        if (recent.isNotEmpty()) {
+            Text(s[K.BUDGET_RECENT], style = MaterialTheme.typography.titleSmall)
+            recent.forEach { (day, d) ->
+                Text(s.f(K.BUDGET_DAY, day, grouped(d.tokens + d.estimatedTokens), d.requests, minutes(d.voiceSeconds)), style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
+            }
+        }
+    }
 }

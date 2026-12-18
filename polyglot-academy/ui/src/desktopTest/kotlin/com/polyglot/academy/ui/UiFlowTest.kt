@@ -23,6 +23,7 @@ import com.polyglot.academy.core.model.ThemeMode
 import com.polyglot.academy.ui.navigation.Route
 import com.polyglot.academy.ui.navigation.SettingsSection
 import com.polyglot.academy.ui.navigation.Tab
+import com.polyglot.academy.core.util.toLocalDate
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
@@ -288,6 +289,21 @@ class UiFlowTest {
         onNodeWithText("Continue").performClick()
         waitForText("My name _____ Sara.")
         assertTrue(runBlocking { app.store.attempts(LanguageCode.ENGLISH).first() }.isEmpty())
+    }
+
+    @Test fun theProvidersPageShowsTodaysCloudUseAndSetsADailyLimit() = runDesktopComposeUiTest(800, 1700) {
+        val app = TestApp(); app.profile()
+        val today = TEST_NOW.toLocalDate().toString()
+        runBlocking {
+            app.store.updateSettings { st ->
+                st.copy(cloudBudget = com.polyglot.academy.core.ai.CloudBudget(dailyTokenLimit = 20_000, days = mapOf(today to com.polyglot.academy.core.ai.CloudDay(tokens = 17_000, requests = 12))))
+            }
+        }
+        setContent { AppUnderTest(app, listOf(Route.TabRoot(Tab.ME), Route.SettingsPage(com.polyglot.academy.ui.navigation.SettingsSection.PROVIDERS))) }
+        waitForText("Today: 17,000 tokens in 12 requests", substring = true, timeout = 30_000)
+        onNodeWithText("85% of today's text limit is used.").assertExists()
+        onNodeWithText("50,000").performScrollTo().performClick()
+        waitUntil(timeoutMillis = 10_000) { runBlocking { app.store.currentSettings().cloudBudget.dailyTokenLimit } == 50_000L }
     }
 
     @Test fun repeatedMistakesOnOneGrammarPointLeadToAShortSessionOnIt() = runDesktopComposeUiTest(800, 1700) {

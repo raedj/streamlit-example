@@ -101,6 +101,8 @@ sealed class AiError(message: String) : Exception(message) {
     class BlockedByPrivacy(val provider: ProviderId?, val categories: Set<DataCategory>) :
         AiError("Blocked by privacy settings: ${categories.joinToString()}") { override val retryable = false }
     class NoProviderAvailable(val reason: String) : AiError(reason) { override val retryable = false }
+    /** The learner's own daily limit on cloud AI is used up (ADVISORY_BOARD REC-016). */
+    class DailyLimitReached(val limit: Long) : AiError("Today's limit for cloud AI ($limit tokens) is used up. It resets tomorrow, or can be changed in Settings.") { override val retryable = false }
     class Cancelled : AiError("Cancelled") { override val retryable = false }
 }
 

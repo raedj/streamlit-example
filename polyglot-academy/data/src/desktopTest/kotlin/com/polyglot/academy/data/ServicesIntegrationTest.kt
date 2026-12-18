@@ -932,4 +932,51 @@ class ServicesIntegrationTest {
         assertEquals(false, platform.reminder?.first)
         assertNotNull(platform.reminder)
     }
+
+    // ---- Daily limits on cloud AI (ADVISORY_BOARD REC-016) ----
+
+    @Test fun aDailyLimitOnCloudTextStopsRequestsUntilTomorrow() = runBlocking<Unit> {
+        enableCloud()
+        app.providers.setLimits(30, null)
+        val request = ChatRequest("s", listOf(com.polyglot.academy.core.ai.ChatMessage(com.polyglot.academy.core.ai.ChatRole.USER, "hi")),
+            setOf(com.polyglot.academy.core.model.DataCategory.CONVERSATION_TEXT))
+        val chat = com.polyglot.academy.core.ai.AiCapability.CHAT
+        openai.replies += Result.success("a"); openai.replies += Result.success("b")
+        assertTrue(app.providers.execute(chat, request) is com.polyglot.academy.core.ai.AiOutcome.Success)
+        // The scripted provider reports 10 + 5 tokens per answer.
+        app.providers.budgetStatus().let { assertEquals(15L, it.tokensUsed); assertEquals(0L, it.day.estimatedTokens); assertTrue(!it.tokensWarning) }
+        assertTrue(app.providers.execute(chat, request) is com.polyglot.academy.core.ai.AiOutcome.Success)
+        assertTrue(app.providers.budgetStatus().tokensReached)
+        val blocked = app.providers.execute(chat, request)
+        assertTrue(blocked is com.polyglot.academy.core.ai.AiOutcome.Failure && blocked.error is AiError.DailyLimitReached, "$blocked")
+        assertEquals(2, openai.requests.size, "nothing is sent past the limit")
+        // A new day starts with nothing used.
+        clock.advanceDays(1.0)
+        openai.replies += Result.success("c")
+        assertTrue(app.providers.execute(chat, request) is com.polyglot.academy.core.ai.AiOutcome.Success)
+        assertEquals(2, store.currentSettings().cloudBudget.days.size)
+    }
+
+    @Test fun liveCallsAreRefusedPastTheDailyMinutesAndCountedWhenTheyEnd() = runBlocking<Unit> {
+        enableCloud(); allowVoice()
+        app.providers.setLimits(null, 5)
+        app.providers.recordVoice(5 * 60)
+        val emma = TutorRoster.byId("emma")!!
+        platform.capture = FakeCapture(listOf(loudPcm(100)))
+        val refused = app.realtime.session(scope, LanguageCode.FRENCH, emma, null)
+        refused.start()
+        waitFor { refused.state.value.status == com.polyglot.academy.core.service.RealtimeStatus.FAILED }
+        assertEquals(com.polyglot.academy.core.service.RealtimeProblem.DAILY_LIMIT, refused.state.value.problem)
+        // With more minutes allowed, the time the call was open is added when it ends.
+        app.providers.setLimits(null, 10)
+        val call = app.realtime.session(scope, LanguageCode.FRENCH, emma, null)
+        call.start()
+        waitFor { transport.socket.sent.isNotEmpty() }
+        transport.socket.toClient.send("""{"type":"session.updated"}""")
+        waitFor { call.state.value.status == com.polyglot.academy.core.service.RealtimeStatus.LIVE }
+        clock.advanceMinutes(2)
+        call.end()
+        waitFor { call.state.value.status == com.polyglot.academy.core.service.RealtimeStatus.ENDED }
+        waitFor { app.providers.budgetStatus().day.voiceSeconds == 7 * 60L }
+    }
 }
