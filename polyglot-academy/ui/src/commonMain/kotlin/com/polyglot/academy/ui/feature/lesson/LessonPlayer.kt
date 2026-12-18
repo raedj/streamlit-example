@@ -287,7 +287,8 @@ private fun LessonPlayer(lesson: Lesson, restart: Boolean, onRetry: () -> Unit) 
             ContentColumn(padding = PaddingValues(vertical = 12.dp), wide = summary == null && index >= 0) {
                 val sum = summary
                 if (sum != null && practisingMistakes) {
-                    val ctx = ExerciseContext(lesson.language, explain, speaker, hintsOn, enrollment?.showTransliteration != false, enrollment?.useTraditionalCharacters == true, hiddenReadings, tilePool)
+                    val ctx = ExerciseContext(lesson.language, explain, speaker, hintsOn, enrollment?.showTransliteration != false, enrollment?.useTraditionalCharacters == true, hiddenReadings, tilePool,
+                        immersionLevel = lesson.level.takeIf { app.profile.immersion })
                     MistakeRound(sum.mistakes, ctx, explain) { practisingMistakes = false }
                 }
                 else if (sum != null) SummaryView(lesson, sum, onRetry = onRetry, onPractiseMistakes = { practisingMistakes = true })
@@ -298,7 +299,8 @@ private fun LessonPlayer(lesson: Lesson, restart: Boolean, onRetry: () -> Unit) 
                     TwoPane(first = {
                     adaptMessage?.let { Banner(BannerKind.INFO, s[it]) }
                     if (revisiting) Banner(BannerKind.INFO, s[K.PLAYER_REVISIT_NOTE])
-                    val ctx = ExerciseContext(lesson.language, explain, speaker, hintsOn, enrollment?.showTransliteration != false, enrollment?.useTraditionalCharacters == true, hiddenReadings, tilePool)
+                    val ctx = ExerciseContext(lesson.language, explain, speaker, hintsOn, enrollment?.showTransliteration != false, enrollment?.useTraditionalCharacters == true, hiddenReadings, tilePool,
+                        immersionLevel = lesson.level.takeIf { app.profile.immersion })
                     if (voiceAvailable == false && ex.needsAudio) {
                         Banner(BannerKind.WARNING, s.f(K.LISTEN_NO_VOICE, Labels.language(s, lesson.language)))
                         if (!answered) SecondaryButton(s[K.LISTEN_SKIP], { advance() }, Modifier.fillMaxWidth())

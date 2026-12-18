@@ -820,6 +820,8 @@ internal object EnglishStrings {
         K.CONV_SUMMARY_TURNS to "You replied {0} time|You replied {0} times",
         K.CONV_SUMMARY_DURATION to "Duration: {0}",
         K.CONV_SUMMARY_CORRECTIONS to "Corrections to review",
+        K.SET_IMMERSION to "Instructions in the language you learn",
+        K.SET_IMMERSION_SUB to "From level A2, the instructions that every lesson repeats appear in the language you are learning, with a button for the translation. The Chinese and Malay instructions have not been checked by a native speaker.",
         K.CARD_TITLE to "Strengths and weak points",
         K.CARD_INTRO to "Grammar topics you answered at least 5 times in the last four weeks. Words are not listed: the review schedule follows each word.",
         K.CARD_TOPIC to "{0}: {1}% ({2} of {3})",

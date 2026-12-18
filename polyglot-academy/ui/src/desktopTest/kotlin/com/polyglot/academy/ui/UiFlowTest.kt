@@ -356,6 +356,21 @@ class UiFlowTest {
         waitForText("Exercise 1 of", substring = true)
     }
 
+    @Test fun fromA2TheInstructionIsInTheLanguageBeingLearnedWithItsTranslationOneTapAway() = runDesktopComposeUiTest(800, 1700) {
+        val app = TestApp(); app.profile()
+        val en = com.polyglot.academy.core.content.Curriculum.of(LanguageCode.ENGLISH)
+        val lesson = en.lessons.first { l -> l.level == com.polyglot.academy.core.model.CefrLevel.A2 && l.exercises.first() is com.polyglot.academy.core.model.Exercise.Flashcard }
+        val instruction = lesson.exercises.first().instruction
+        setContent { AppUnderTest(app, listOf(Route.TabRoot(Tab.HOME), Route.LessonPlayer(lesson.id, restart = true))) }
+        waitForText(instruction.en)
+        assertTrue(onAllNodesWithText(instruction.ar).fetchSemanticsNodes().isEmpty(), "the explanation language waits for a tap")
+        onNodeWithText("Show translation").performClick()
+        waitForText(instruction.ar)
+        // Turned off, the instruction is in the explanation language again.
+        runBlocking { app.store.updateProfile { it.copy(immersion = false) } }
+        waitUntil(timeoutMillis = 10_000) { onAllNodesWithText("Show translation").fetchSemanticsNodes().isEmpty() }
+    }
+
     @Test fun aWeeklyRetentionCheckIsMeasuredAndShownBesideTheEstimate() = runDesktopComposeUiTest(800, 1700) {
         val app = TestApp(); app.profile(); app.seedActivity()
         val en = LanguageCode.ENGLISH

@@ -99,6 +99,8 @@ data class ExerciseContext(
     val readingHiddenFor: Set<String> = emptySet(),
     /** Other answers nearby, used as distractors in the tiles for typed answers. */
     val tilePool: List<String> = emptyList(),
+    /** The lesson's level when instructions may appear in the language being learned (REC-012), else null. */
+    val immersionLevel: com.polyglot.academy.core.model.CefrLevel? = null,
 ) {
     fun gloss(g: Gloss) = g.forLanguage(explain)
     fun readingHidden(itemId: String?) = itemId != null && itemId in readingHiddenFor
@@ -155,7 +157,18 @@ fun ExerciseView(exercise: Exercise, ctx: ExerciseContext, answered: Boolean, on
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         // The explanation language can differ from the interface language (Arabic hints in the English
         // interface), so the instruction takes the full width and its own direction.
-        Text(ctx.gloss(exercise.instruction), Modifier.fillMaxWidth(),
+        val target = ctx.immersionLevel?.let { com.polyglot.academy.core.content.Immersion.instruction(ctx.language, it, exercise.instruction) }
+        if (target != null) {
+            // Immersion: the instruction in the language being learned, its translation one tap away.
+            var translated by remember(exercise.id) { mutableStateOf(false) }
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                LearningText(target.text, ctx.language, style = MaterialTheme.typography.titleMedium, color = PolyglotTheme.colors.textSecondary)
+                if (ctx.showReading) target.reading?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = PolyglotTheme.colors.textMuted) }
+                if (translated) Text(ctx.gloss(exercise.instruction), Modifier.fillMaxWidth(),
+                    style = MaterialTheme.typography.bodyMedium.copy(textDirection = androidx.compose.ui.text.style.TextDirection.Content), color = PolyglotTheme.colors.textSecondary)
+                else QuietButton(s[K.SHOW_TRANSLATION], { translated = true })
+            }
+        } else Text(ctx.gloss(exercise.instruction), Modifier.fillMaxWidth(),
             style = MaterialTheme.typography.titleMedium.copy(textDirection = androidx.compose.ui.text.style.TextDirection.Content),
             color = PolyglotTheme.colors.textSecondary)
         when (exercise) {

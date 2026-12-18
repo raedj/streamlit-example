@@ -42,6 +42,8 @@ data class LearnerProfile(
     val correctionIntensity: CorrectionIntensity = CorrectionIntensity.BALANCED,
     /** "Talk freely": no corrections during a conversation, all of them in the summary at the end (ADVISORY_BOARD REC-018). */
     val talkFreely: Boolean = false,
+    /** From level A2, the shared exercise instructions appear in the language being learned (ADVISORY_BOARD REC-012). */
+    val immersion: Boolean = true,
     val preferredTutorId: String? = null,
     val includeRelaxation: Boolean = false,
     /** Points, daily quests and the streak on the home screen; progress is recorded either way. */
