@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dark window (ART-06): the frame Android shows before Compose draws matches the dark palette's
+         background (PaletteTokens.Dark), so a cold start in dark mode no longer flashes white. -->
+    <style name="Theme.Polyglot" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/polyglot_window_background</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+    <color name="polyglot_window_background">#FF0E1316</color>
+</resources>

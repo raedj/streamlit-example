@@ -75,6 +75,11 @@ data class ChatRequest(
     val temperature: Double = 0.7,
     val expectJson: Boolean = false,
     val timeoutMillis: Long = 45_000,
+    /**
+     * What to send instead when the model on the phone answers (a shorter prompt and history), including when it
+     * only answers as a fallback after a cloud provider failed (ARC-01). Null: the same request for every provider.
+     */
+    val onDeviceVariant: ChatRequest? = null,
 )
 
 data class ChatResponse(

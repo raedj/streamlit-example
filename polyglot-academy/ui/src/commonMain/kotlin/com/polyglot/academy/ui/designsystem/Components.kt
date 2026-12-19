@@ -2,6 +2,7 @@ package com.polyglot.academy.ui.designsystem
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -281,7 +282,11 @@ fun ProgressRing(
     center: @Composable BoxScope.() -> Unit = {},
 ) {
     val c = PolyglotTheme.colors
-    val animated by animateFloatAsState(progress.coerceIn(0f, 1f), tween(PolyglotTheme.motion.duration(700)))
+    // Fills from zero when it appears, then follows later changes (MOT-01: it used to start full).
+    val target = progress.coerceIn(0f, 1f)
+    val fill = remember { Animatable(0f) }
+    val fillMillis = PolyglotTheme.motion.duration(700)
+    LaunchedEffect(target, fillMillis) { if (fillMillis == 0) fill.snapTo(target) else fill.animateTo(target, tween(fillMillis)) }
     Box(
         modifier.size(size).semantics { contentDescription = description; progressBarRangeInfo = ProgressBarRangeInfo(progress.coerceIn(0f, 1f), 0f..1f) },
         contentAlignment = Alignment.Center,
@@ -290,7 +295,7 @@ fun ProgressRing(
             val s = stroke.toPx()
             val arc = Size(this.size.width - s, this.size.height - s)
             drawArc(c.progressTrack, 0f, 360f, false, Offset(s / 2, s / 2), arc, style = Stroke(s))
-            drawArc(color, -90f, 360f * animated, false, Offset(s / 2, s / 2), arc, style = Stroke(s, cap = StrokeCap.Round))
+            drawArc(color, -90f, 360f * fill.value, false, Offset(s / 2, s / 2), arc, style = Stroke(s, cap = StrokeCap.Round))
         }
         center()
     }

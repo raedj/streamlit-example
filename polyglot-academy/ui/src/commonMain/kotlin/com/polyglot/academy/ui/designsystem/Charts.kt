@@ -1,6 +1,6 @@
 package com.polyglot.academy.ui.designsystem
 
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -67,7 +68,11 @@ fun BarChart(
     val c = PolyglotTheme.colors
     val measurer = rememberTextMeasurer()
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val grow by animateFloatAsState(1f, tween(PolyglotTheme.motion.duration(600)))
+    // The bars grow from zero the first time the chart appears (MOT-01: a fixed target of 1f never animated).
+    // The value is read only while drawing, so the animation does not recompose the chart.
+    val growth = remember { Animatable(0f) }
+    val growMillis = PolyglotTheme.motion.duration(600)
+    LaunchedEffect(Unit) { if (growMillis == 0) growth.snapTo(1f) else growth.animateTo(1f, tween(growMillis)) }
     val labelStyle = MaterialTheme.typography.labelSmall.copy(color = c.textSecondary)
     val valueStyle = MaterialTheme.typography.labelSmall.copy(color = c.textPrimary)
     var selected by remember(points) { mutableStateOf<Int?>(null) }
@@ -90,7 +95,7 @@ fun BarChart(
         points.forEachIndexed { i, p ->
             val idx = if (rtl) points.lastIndex - i else i
             val cx = slot * idx + slot / 2
-            val bh = (chartH * (p.value / max) * grow).toFloat()
+            val bh = (chartH * (p.value / max) * growth.value).toFloat()
             val emphasised = if (selected != null) i == selected else highlightLast && i == points.lastIndex
             val col = if (emphasised) color else color.copy(alpha = 0.55f)
             if (p.value > 0) drawRoundRect(col, Offset(cx - barW / 2, valueH + chartH - bh), Size(barW, bh), CornerRadius(4.dp.toPx()))

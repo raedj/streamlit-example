@@ -67,7 +67,7 @@ object Reminders {
         val link = com.polyglot.academy.ui.navigation.DeepLink.REVIEW.takeIf { dueReviews > 0 }
         val open = PendingIntent.getActivity(context, 0, openAppIntent(context, link), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val n = NotificationCompat.Builder(context, CHANNEL)
-            .setSmallIcon(R.drawable.ic_launcher)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(context.getString(R.string.reminder_title))
             .setContentText(body(context, dueReviews, cal.get(Calendar.DAY_OF_YEAR)))
             .setContentIntent(open).setAutoCancel(true).build()

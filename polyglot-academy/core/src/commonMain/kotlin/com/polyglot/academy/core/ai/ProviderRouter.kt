@@ -143,7 +143,7 @@ class AiService(
             var attempt = 0
             while (true) {
                 try {
-                    val r = provider.complete(request)
+                    val r = provider.complete(if (id == ProviderId.ON_DEVICE) request.onDeviceVariant ?: request else request)
                     return AiOutcome.Success(r, usedFallback = id != decision.ordered.first() || decision.preferredSkipped != null, failedProviders = failures)
                 } catch (e: CancellationException) {
                     throw e

@@ -55,7 +55,7 @@ Expect some first-compile issues in `androidApp` and `androidMain` (type-checked
   `127.0.0.1`, `localhost` and the emulator host `10.0.2.2`, see `network_security_config.xml`).
 
 ## Trial build
-`./gradlew -Ppolyglot.android=true -Ppolyglot.trial=true :androidApp:assembleDebug` builds the edition for the first testers (`AppEdition.TRIAL`): English, Mandarin and Malay are the only languages to learn, the language switcher and "add a language" offer only those three, and onboarding asks only for the app language, the language to learn, level, daily time and privacy. Without the property the full app is built. A property change alone does not clear data on a device, so install trial builds on a clean profile.
+`./gradlew -Ppolyglot.android=true :androidApp:assembleDebug` builds the edition for the first testers, which is the default Android build since UX-08 (2026-12-18) (`AppEdition.TRIAL`): English, Mandarin and Malay are the only languages to learn, the language switcher and "add a language" offer only those three, and onboarding asks only for the app language, the language to learn, level, daily time and privacy. `-Ppolyglot.trial=false` builds the full app. Every build also gets a higher `versionCode` (minutes since 2026-01-01 UTC, or `-Ppolyglot.versionCode=N`), so a newer APK installs over an older one and Android refuses an older one over it. A property change alone does not clear data on a device, so install trial builds on a clean profile.
 
 ## Install
 ```bash

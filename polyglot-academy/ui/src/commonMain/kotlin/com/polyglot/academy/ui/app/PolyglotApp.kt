@@ -85,7 +85,7 @@ fun PolyglotApp(services: AppServices, platformUi: PlatformUi, initialStack: Lis
 @Composable
 private fun MainShell(nav: Navigator) {
     val reduced = PolyglotTheme.motion.reduced
-    PlatformBackHandler(enabled = nav.canGoBack) { nav.pop() }
+    PlatformBackHandler(enabled = nav.handlesSystemBack) { nav.systemBack() }
     val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
     // The whole stack is the state, so the direction is known: deeper slides in from the reading side,
     // back slides the other way, and a tab switch only fades.

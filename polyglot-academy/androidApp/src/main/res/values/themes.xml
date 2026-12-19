@@ -2,8 +2,10 @@
 <resources>
     <!-- Window theme only; all in-app styling comes from the Compose design system. -->
     <style name="Theme.Polyglot" parent="android:Theme.Material.Light.NoActionBar">
-        <item name="android:windowBackground">@android:color/white</item>
+        <item name="android:windowBackground">@color/polyglot_window_background</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
+    <!-- The light palette's background (PaletteTokens.Light), so the first frame matches the app. -->
+    <color name="polyglot_window_background">#FFF6F7F9</color>
 </resources>

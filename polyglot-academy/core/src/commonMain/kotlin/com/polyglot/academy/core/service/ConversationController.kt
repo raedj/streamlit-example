@@ -282,16 +282,19 @@ class ConversationController(
             struggling = CoachProtocol.isStruggling(learnerTurns), holdCorrections = s.holdCorrections,
             grounding = learnerTurns.lastOrNull()?.text?.let { com.polyglot.academy.core.tutor.Grounding.passages(language, it, level) }.orEmpty())
         // A model on the phone gets the short prompt and less history (it reads every token on the phone's CPU).
-        val onDevice = (s.engine as? TutorEngineMode.Ai)?.provider == com.polyglot.academy.core.ai.ProviderId.ON_DEVICE
-        val turns = TutorPromptBuilder.history(s.turns.filter { it.speaker != Speaker.SYSTEM }.map { (it.speaker == Speaker.LEARNER) to it.text }, maxTurns = if (onDevice) 6 else 16)
+        // Both forms are built: the model on the phone gets the short prompt and less history (it reads every token on
+        // the phone's CPU), whether it was chosen or only answers as a fallback after a cloud provider failed.
+        val spoken = s.turns.filter { it.speaker != Speaker.SYSTEM }.map { (it.speaker == Speaker.LEARNER) to it.text }
+        val fullTurns = TutorPromptBuilder.history(spoken, maxTurns = 16)
         // A mission conversation always begins with the start signal, so the model sees why it spoke first.
-        val history = override ?: if (aiOpensItself && !onDevice) listOf(com.polyglot.academy.core.ai.ChatMessage(com.polyglot.academy.core.ai.ChatRole.USER, TutorPromptBuilder.START_SIGNAL)) + turns else turns
-        val outcome = providers.execute(AiCapability.CHAT, ChatRequest(if (onDevice) TutorPromptBuilder.compactPrompt(ctx) else TutorPromptBuilder.systemPrompt(ctx), history, setOf(DataCategory.CONVERSATION_TEXT), expectJson = !onDevice))
+        val fullHistory = override ?: if (aiOpensItself) listOf(com.polyglot.academy.core.ai.ChatMessage(com.polyglot.academy.core.ai.ChatRole.USER, TutorPromptBuilder.START_SIGNAL)) + fullTurns else fullTurns
+        val compact = ChatRequest(TutorPromptBuilder.compactPrompt(ctx), override ?: TutorPromptBuilder.history(spoken, maxTurns = 6), setOf(DataCategory.CONVERSATION_TEXT), expectJson = false)
+        val outcome = providers.execute(AiCapability.CHAT, ChatRequest(TutorPromptBuilder.systemPrompt(ctx), fullHistory, setOf(DataCategory.CONVERSATION_TEXT), expectJson = true, onDeviceVariant = compact))
         return when (outcome) {
             is AiOutcome.Success -> {
                 warmUpPending = false
                 if (outcome.usedFallback) _state.update { it.copy(notice = ConversationNotice.USED_FALLBACK_PROVIDER) }
-                if (onDevice) TutorResponseParser.parseCompact(outcome.response.text, learnerTurns.lastOrNull()?.text, outcome.response.providerId.name)
+                if (outcome.response.providerId == com.polyglot.academy.core.ai.ProviderId.ON_DEVICE) TutorResponseParser.parseCompact(outcome.response.text, learnerTurns.lastOrNull()?.text, outcome.response.providerId.name)
                 else TutorResponseParser.parse(outcome.response.text, outcome.response.providerId.name)
             }
             is AiOutcome.Failure -> {

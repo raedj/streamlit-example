@@ -235,8 +235,9 @@ fun HeroIllustration(kind: HeroKind, description: String, modifier: Modifier = M
         drawCircle(c.primaryContainer.copy(alpha = if (c.isDark) 0.5f else 0.8f), w * 0.42f, Offset(w / 2, h / 2))
         when (kind) {
             HeroKind.WELCOME -> {
+                // The languages being taught (English, Mandarin, Malay "Hai") and the learner's Arabic (ART-05).
                 val bubbles = listOf(Triple("Aa", c.primary, Offset(0.3f, 0.36f)), Triple("ع", c.secondary, Offset(0.68f, 0.32f)),
-                    Triple("中", c.accent, Offset(0.36f, 0.68f)), Triple("Ñ", c.chartSeries[3], Offset(0.7f, 0.66f)))
+                    Triple("中", c.accent, Offset(0.36f, 0.68f)), Triple("Hai", c.chartSeries[3], Offset(0.7f, 0.66f)))
                 bubbles.forEach { (txt, col, o) -> speechBubble(Offset(w * o.x, h * o.y), w * 0.15f, col) ; drawLabel(measurer, txt, Offset(w * o.x, h * o.y), (w * 0.09f).toSp(), Color.White) }
             }
             HeroKind.REVIEW_DONE, HeroKind.SUCCESS -> {

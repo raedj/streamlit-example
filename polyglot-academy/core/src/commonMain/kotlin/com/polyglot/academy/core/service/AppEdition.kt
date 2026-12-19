@@ -3,8 +3,8 @@ package com.polyglot.academy.core.service
 import com.polyglot.academy.core.model.LanguageCode
 
 /**
- * Which parts of the app a build shows. The full app is the default; the trial build for the first testers
- * (Android with -Ppolyglot.trial=true) teaches English, Mandarin and Malay and asks fewer setup questions, so
+ * Which parts of the app a build shows. The full app is the desktop default; the trial build for the first testers
+ * (the default Android build since UX-08; -Ppolyglot.trial=false builds the full app) teaches English, Mandarin and Malay and asks fewer setup questions, so
  * testers see what is being tested and nothing else (UI first-run audit, 2026-11-06; owner's scope, 2026-11-07).
  */
 data class AppEdition(

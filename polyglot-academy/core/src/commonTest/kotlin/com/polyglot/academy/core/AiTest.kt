@@ -168,6 +168,22 @@ class AiTest {
 
     private val req = ChatRequest("sys", listOf(ChatMessage(ChatRole.USER, "hi")), setOf(DataCategory.CONVERSATION_TEXT))
 
+    @Test fun theModelOnThePhoneGetsItsShortRequestEvenWhenItOnlyAnswersAsAFallback() = runTest {
+        val cloud = FakeProvider(ProviderCatalog.OPENAI, mutableListOf(AiError.Authentication(ProviderId.OPENAI)))
+        val seen = mutableListOf<String>()
+        val phone = object : AiProvider {
+            override val descriptor = ProviderCatalog.of(ProviderId.ON_DEVICE)
+            override suspend fun complete(request: ChatRequest): ChatResponse { seen += request.system; return ChatResponse("ok", ProviderId.ON_DEVICE, "m") }
+            override suspend fun testConnection() = ConnectionTestResult(true, 1, null, "m")
+        }
+        val withVariant = req.copy(system = "full json prompt", expectJson = true, onDeviceVariant = req.copy(system = "short prompt"))
+        val out = AiService(mapOf(ProviderId.OPENAI to cloud, ProviderId.ON_DEVICE to phone), sleeper = {})
+            .execute(AiCapability.CHAT, withVariant, ctx(enabled = setOf(ProviderId.OPENAI, ProviderId.ON_DEVICE)).copy(onDeviceReady = true))
+        assertIs<AiOutcome.Success>(out)
+        assertEquals(ProviderId.ON_DEVICE, out.response.providerId)
+        assertEquals(listOf("short prompt"), seen, "the cloud request failed, so the phone answered with its own short prompt")
+    }
+
     @Test fun serviceRetriesRetryableErrorsThenSucceeds() = runTest {
         val p = FakeProvider(ProviderCatalog.OPENAI, mutableListOf(AiError.Timeout(ProviderId.OPENAI), AiError.Server(ProviderId.OPENAI, 503)))
         val delays = mutableListOf<Long>()
