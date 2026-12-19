@@ -26,7 +26,9 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Tesseract's native code is about 8 MB per ABI. 32-bit x86 exists only on old emulators, so it is
         // left out; phones use the ARM ABIs and current emulators x86_64.
-        ndk { abiFilters += setOf("arm64-v8a", "armeabi-v7a", "x86_64") }
+        // -Ppolyglot.abis=arm64-v8a builds a much smaller APK for a modern phone (ARC-08); the default keeps the
+        // emulator ABI so the same APK still runs on x86_64 emulators.
+        ndk { abiFilters += (providers.gradleProperty("polyglot.abis").orNull ?: "arm64-v8a,armeabi-v7a,x86_64").split(",").map { it.trim() }.filter { it.isNotEmpty() } }
         // The trial edition is the default Android build (UX-08): English, Mandarin and Malay, and a shorter setup
         // (core AppEdition), so frozen languages never reach a phone by accident. -Ppolyglot.trial=false builds the full app.
         buildConfigField("boolean", "TRIAL", (providers.gradleProperty("polyglot.trial").orNull != "false").toString())
@@ -44,6 +46,14 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     buildFeatures { compose = true; buildConfig = true }
+    // The trial edition leaves out the text-recognition data of the frozen languages (about 5.7 MB; ARC-08).
+    // The app lists OCR languages from the files it finds, so those languages simply show no OCR.
+    if (providers.gradleProperty("polyglot.trial").orNull != "false") {
+        androidResources {
+            ignoreAssetsPattern = "!spa.traineddata:!fra.traineddata:!tur.traineddata:!urd.traineddata:" +
+                "!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~"
+        }
+    }
     // Compressed native libraries keep the APK download small (they are extracted at install).
     packaging { jniLibs.useLegacyPackaging = true }
     packaging { resources.excludes += setOf("/META-INF/{AL2.0,LGPL2.1}", "META-INF/INDEX.LIST", "META-INF/io.netty.versions.properties") }

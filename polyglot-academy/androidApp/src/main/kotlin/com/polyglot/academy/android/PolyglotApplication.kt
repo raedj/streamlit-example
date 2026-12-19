@@ -26,6 +26,12 @@ class PolyglotApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         CrashFiles.install(this)
+        // Debug builds log disk or network work on the main thread and leaked resources (NEW-04), so the phone
+        // trial shows them in logcat. Log only: nothing crashes because of it, and release builds skip it.
+        if (BuildConfig.DEBUG) {
+            android.os.StrictMode.setThreadPolicy(android.os.StrictMode.ThreadPolicy.Builder().detectAll().penaltyLog().build())
+            android.os.StrictMode.setVmPolicy(android.os.StrictMode.VmPolicy.Builder().detectLeakedClosableObjects().detectActivityLeaks().penaltyLog().build())
+        }
         platform = AndroidPlatformServices(this)
         // Copies of audio and video kept for transcription do not outlive the process that picked them.
         java.io.File(cacheDir, "media").deleteRecursively()

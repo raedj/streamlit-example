@@ -84,3 +84,10 @@ New personal developer accounts must run a closed test with at least 12 testers 
 
 ## Editing interface strings
 Edit `ui/strings/*.strings` (`KEY ¦ English ¦ Arabic`), then `python3 tools/gen_strings.py`.
+
+## Phone APK size, screenshots and CI (2026-12-19)
+
+- `-Ppolyglot.abis=arm64-v8a` limits native libraries to one ABI for a modern phone; the default keeps `arm64-v8a,armeabi-v7a,x86_64` so the same APK runs on x86_64 emulators. The trial edition also leaves out the OCR data of the frozen languages (Spanish, French, Turkish, Urdu).
+- `POLYGLOT_SCREENSHOTS=1 ./gradlew :ui:desktopTest --tests '*ScreenshotTest*'` renders 8 main screens in light/dark, Arabic (RTL)/English (LTR) and text size 1.0/1.3 to `ui/build/screenshots/` (desktop rendering, not a phone).
+- `ci/github-actions-build.yml` is a ready GitHub Actions workflow (build, tests, size budget, key scan). It is not active: copy it to `.github/workflows/` in the project's own repository to turn it on.
+- Debug builds enable StrictMode (log only).
