@@ -336,6 +336,16 @@ class UiFlowTest {
         onNodeWithText("Read the rule first").assertExists()
     }
 
+    @Test fun theLicencesPageOpensFromAboutAndShowsAFullText() = runDesktopComposeUiTest(800, 1700) {
+        val app = TestApp(); app.profile()
+        setContent { AppUnderTest(app, listOf(Route.TabRoot(Tab.ME), Route.SettingsPage(SettingsSection.ABOUT))) }
+        waitForText("Open-source licences")
+        onNodeWithText("Open-source licences").performScrollTo().performClick()
+        waitForText("Leptonica")
+        onNodeWithText("Leptonica").performScrollTo().performClick()
+        waitForText("Copyright (C) 2001-2020 Leptonica", substring = true)
+    }
+
     @Test fun theProgressPageNamesTheWeakestTopicAndOpensItsPractice() = runDesktopComposeUiTest(800, 1700) {
         // No seeded activity, so the topic's six answers are the only ones.
         val app = TestApp(); app.profile()

@@ -144,3 +144,22 @@ languages were added from the same commit: `eng` 4.1 MB, `chi_sim` 2.5 MB, `chi_
 reviewer, date). It is empty: nothing has been reviewed by a person yet. `tools/review_sheets.py` exports
 review sheets (`content/review/sheets/`, level 1 of every language prepared: 900 rows each) and merges the
 filled sheets back; the app shows an item as reviewed only when it is listed there.
+
+## Open-source licences shown in the app (2026-12-20)
+
+Settings > About > Open-source licences lists every third-party work in the Android app with its notice
+(`core/.../about/ThirdPartyNotices.kt`). The texts are copied unchanged from:
+
+| File in `docs/licenses/` | Source |
+|---|---|
+| `BSD-2-Clause-leptonica.txt` | `leptonica-license.txt`, tag 1.85.0, github.com/DanBloomberg/leptonica |
+| `libpng-1.6.48.txt` | `LICENSE`, tag v1.6.48, github.com/pnggroup/libpng |
+| `IJG-libjpeg-9f.txt` | section LEGAL ISSUES of `README` in `jpegsrc.v9f.tar.gz`, ijg.org |
+| `MIT-slf4j.txt` | `META-INF/LICENSE.txt` in slf4j-api 2.0.16 |
+| `MPL-2.0-notice-public-suffix-list.txt` | `okhttp3/internal/publicsuffix/NOTICE` in okhttp 4.12.0 |
+| `MIT-llamafile-sgemm.txt` | header of the vendored `ggml-cpu/llamafile/sgemm.cpp` |
+
+The first three were downloaded on 2026-12-20 with the owner's approval. After changing a text run
+`python tools/gen_licenses.py`; before a release run `python tools/gen_licenses.py --check-apk <apk>`.
+Not covered yet: Skia, the Java runtime and the second licence of sqlite-jdbc, which ship only in the
+desktop edition; add them before distributing it. This is not legal advice.

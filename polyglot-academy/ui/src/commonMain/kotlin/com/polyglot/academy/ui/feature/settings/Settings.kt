@@ -146,6 +146,7 @@ fun SettingsPageScreen(section: SettingsSection) {
         SettingsSection.SPEECH -> s[K.SET_SPEECH]; SettingsSection.ACCESSIBILITY -> s[K.SET_ACCESSIBILITY]; SettingsSection.PRIVACY -> s[K.SET_PRIVACY]
         SettingsSection.PROVIDERS -> s[K.PROV_TITLE]; SettingsSection.VOICE -> s[K.SET_VOICE]; SettingsSection.LOCAL_MODELS -> s[K.LOCAL_TITLE]; SettingsSection.REMINDERS -> s[K.SET_NOTIFICATIONS]
         SettingsSection.DATA -> s[K.SET_DATA]; SettingsSection.PERMISSIONS -> s[K.SET_PERMISSIONS]; SettingsSection.HELP -> s[K.SET_HELP]; SettingsSection.ABOUT -> s[K.SET_ABOUT]
+        SettingsSection.LICENSES -> s[K.LICENSES_TITLE]
     }
     ScrollScreen(title) {
         when (section) {
@@ -163,6 +164,7 @@ fun SettingsPageScreen(section: SettingsSection) {
             SettingsSection.PERMISSIONS -> PermissionsPage()
             SettingsSection.HELP -> HelpPage()
             SettingsSection.ABOUT -> AboutPage()
+            SettingsSection.LICENSES -> LicensesPage()
         }
     }
 }
@@ -885,7 +887,27 @@ private fun AboutPage() {
     Text(s[K.APP_NAME], style = MaterialTheme.typography.headlineSmall)
     Text(s.f(K.ABOUT_VERSION, app.platformUi.appVersion), color = c.textSecondary)
     Text(s.f(K.ABOUT_PLATFORM, app.services.platform.platformName), color = c.textSecondary)
-    listOf(K.ABOUT_BODY, K.ABOUT_AI, K.ABOUT_LEVELS, K.ABOUT_LICENSES).forEach { Text(s[it], style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 4.dp)) }
+    listOf(K.ABOUT_BODY, K.ABOUT_AI, K.ABOUT_LEVELS).forEach { Text(s[it], style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 4.dp)) }
+    SecondaryButton(s[K.LICENSES_TITLE], { app.nav.push(Route.SettingsPage(SettingsSection.LICENSES)) }, Modifier.fillMaxWidth())
+}
+
+/** Every third-party work in the app with its full licence text (ENG-05). The texts are legal English, so they stay left to right. */
+@Composable
+private fun LicensesPage() {
+    val s = LocalStrings.current
+    val c = PolyglotTheme.colors
+    Text(s[K.LICENSES_BODY], style = MaterialTheme.typography.bodyMedium, color = c.textSecondary)
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
+        com.polyglot.academy.core.about.ThirdPartyNotices.all.forEach { n ->
+            var open by androidx.compose.runtime.saveable.rememberSaveable(n.name) { mutableStateOf(false) }
+            PolyCard(onClick = { open = !open }) {
+                Text(n.name, style = MaterialTheme.typography.titleSmall)
+                Text(n.license, style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
+                n.credit?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = c.textSecondary) }
+                if (open) Text(n.text, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
+            }
+        }
+    }
 }
 
 /** Today's cloud AI use and the learner's optional daily limits (ADVISORY_BOARD REC-016). */

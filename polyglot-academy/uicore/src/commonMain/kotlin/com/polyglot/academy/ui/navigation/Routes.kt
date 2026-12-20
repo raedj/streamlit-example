@@ -5,7 +5,7 @@ import com.polyglot.academy.core.model.LanguageCode
 
 enum class Tab { HOME, LEARN, PRACTICE, TUTORS, ME }
 
-enum class SettingsSection { APPEARANCE, LANGUAGES, LEARNING, SPEECH, ACCESSIBILITY, PRIVACY, PROVIDERS, VOICE, LOCAL_MODELS, REMINDERS, DATA, PERMISSIONS, HELP, ABOUT }
+enum class SettingsSection { APPEARANCE, LANGUAGES, LEARNING, SPEECH, ACCESSIBILITY, PRIVACY, PROVIDERS, VOICE, LOCAL_MODELS, REMINDERS, DATA, PERMISSIONS, HELP, ABOUT, LICENSES }
 
 /** Every destination. Routes are plain data so the back stack can be saved across process death. */
 sealed interface Route {
