@@ -43,6 +43,11 @@ class DesktopPlatformServices(
     override val extractionSupport: Map<MaterialType, ExtractionSupport> = emptyMap()
     override suspend fun scheduleReminder(enabled: Boolean, hour: Int, minute: Int, days: Set<Int>): Boolean = !enabled
     override val platformName = "Desktop JVM (verification harness)"
+
+    // The desktop edition has no trial button; kept in memory so tests of the trial edition can use it.
+    private var notes: String? = null
+    override fun trialNotes(): String? = notes
+    override fun saveTrialNotes(notes: String?) { this.notes = notes?.takeIf { it.isNotBlank() } }
     override val audioCapture: com.polyglot.academy.core.speech.AudioCapture = DesktopAudioCapture
     override val audioOutput: com.polyglot.academy.core.speech.AudioOutput = DesktopAudioOutput
 }

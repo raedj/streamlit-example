@@ -73,6 +73,7 @@ fun PolyglotApp(services: AppServices, platformUi: PlatformUi, initialStack: Lis
                     val scope = AppScope(services, nav, platformUi, snackbar, p, st)
                     CompositionLocalProvider(LocalApp provides scope) {
                         if (!p.onboardingCompleted) OnboardingFlow() else MainShell(nav)
+                        if (services.edition.trialTools) com.polyglot.academy.ui.feature.common.TrialReportButton(maxWidth, maxHeight, Modifier.align(Alignment.CenterStart))
                         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 80.dp))
                     }
                 }

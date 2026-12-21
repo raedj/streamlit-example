@@ -70,6 +70,15 @@ object CrashFiles {
     fun read(c: android.content.Context): String? = runCatching { file(c).takeIf { it.exists() }?.readText()?.takeIf { it.isNotBlank() } }.getOrNull()
     fun clear(c: android.content.Context) { file(c).delete() }
 
+    private fun trialFile(c: android.content.Context) = java.io.File(java.io.File(c.filesDir, "diagnostics"), "trial-notes.txt")
+    fun readTrialNotes(c: android.content.Context): String? = runCatching { trialFile(c).takeIf { it.exists() }?.readText()?.takeIf { it.isNotBlank() } }.getOrNull()
+    @Synchronized
+    fun saveTrialNotes(c: android.content.Context, notes: String?) {
+        val f = trialFile(c)
+        if (notes.isNullOrBlank()) { f.delete(); return }
+        f.parentFile?.mkdirs(); f.writeText(notes)
+    }
+
     /** Records a crash, then lets Android handle it as before (the app still closes). */
     fun install(c: android.content.Context) {
         val previous = Thread.getDefaultUncaughtExceptionHandler()

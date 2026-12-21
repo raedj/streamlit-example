@@ -61,6 +61,10 @@ interface PlatformServices {
     /** The local crash journal (keys removed), or null when nothing was recorded. It never leaves the device by itself. */
     fun crashJournal(): String? = null
     fun clearCrashJournal() {}
+
+    /** Notes saved with the trial edition's "There's a problem here" button; local only, like the crash journal. */
+    fun trialNotes(): String? = null
+    fun saveTrialNotes(notes: String?) {}
 }
 
 /** Manual dependency graph (see ADR-004). One instance per process. */
@@ -147,5 +151,6 @@ class AppServices(
         platform.secrets.keys().forEach { platform.secrets.remove(it) }
         platform.scheduleReminder(false, 0, 0, emptySet())
         platform.clearCrashJournal()
+        platform.saveTrialNotes(null)
     }
 }

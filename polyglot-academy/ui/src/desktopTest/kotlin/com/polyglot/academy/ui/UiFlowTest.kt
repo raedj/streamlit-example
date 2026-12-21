@@ -7,6 +7,9 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -334,6 +337,28 @@ class UiFlowTest {
         onNodeWithText("Practise it now").performScrollTo().performClick()
         waitForText("Exercise 1 of", substring = true)
         onNodeWithText("Read the rule first").assertExists()
+    }
+
+    @Test fun theTrialButtonSavesANoteAboutThisScreenAndSettingsCopiesIt() = runDesktopComposeUiTest(800, 1700) {
+        val app = TestApp(edition = com.polyglot.academy.core.service.AppEdition.TRIAL); app.profile()
+        setContent { AppUnderTest(app, listOf(Route.TabRoot(Tab.ME), Route.Progress)) }
+        waitUntil(timeoutMillis = 10_000) { onAllNodesWithContentDescription("There's a problem here").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithContentDescription("There's a problem here").performClick()
+        waitForText("What went wrong?")
+        onNodeWithText("What went wrong?").performTextInput("the chart overlaps the title")
+        onNodeWithText("Save").performClick()
+        waitForText("Notes so far: 1", substring = true)
+        val notes = app.services.platform.trialNotes()!!
+        assertTrue("screen: TabRoot(tab=ME) > Progress" in notes, notes)
+        assertTrue("note: the chart overlaps the title" in notes, notes)
+        assertTrue("dp, LTR, light" in notes, notes)
+    }
+
+    @Test fun theFullEditionHasNoTrialButton() = runDesktopComposeUiTest(800, 1700) {
+        val app = TestApp(); app.profile()
+        setContent { AppUnderTest(app, listOf(Route.TabRoot(Tab.ME), Route.SettingsPage(SettingsSection.ABOUT))) }
+        waitForText("Open-source licences")
+        onAllNodesWithContentDescription("There's a problem here").assertCountEquals(0)
     }
 
     @Test fun theLicencesPageOpensFromAboutAndShowsAFullText() = runDesktopComposeUiTest(800, 1700) {

@@ -12,6 +12,8 @@ data class AppEdition(
     val learnableLanguages: Set<LanguageCode>? = null,
     /** Onboarding asks only for the app language, level, daily time and privacy; the rest keeps its defaults. */
     val shortOnboarding: Boolean = false,
+    /** Shows the "There's a problem here" button that saves a note about the current screen (NEW-02). */
+    val trialTools: Boolean = false,
 ) {
     fun canLearn(code: LanguageCode): Boolean = learnableLanguages?.contains(code) ?: true
 
@@ -20,6 +22,6 @@ data class AppEdition(
 
     companion object {
         val FULL = AppEdition()
-        val TRIAL = AppEdition(learnableLanguages = setOf(LanguageCode.ENGLISH, LanguageCode.MANDARIN, LanguageCode.MALAY), shortOnboarding = true)
+        val TRIAL = AppEdition(learnableLanguages = setOf(LanguageCode.ENGLISH, LanguageCode.MANDARIN, LanguageCode.MALAY), shortOnboarding = true, trialTools = true)
     }
 }

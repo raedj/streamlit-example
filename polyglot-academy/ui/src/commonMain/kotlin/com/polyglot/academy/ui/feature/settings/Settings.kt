@@ -9,6 +9,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.filled.Accessibility
 import androidx.compose.material.icons.filled.BugReport
+import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Lock
@@ -121,6 +122,16 @@ fun SettingsScreen() {
                 crashJournal?.let { journal ->
                     SettingsRow(s[K.SET_CRASH_REPORT], subtitle = if (copied) s[K.SET_CRASH_REPORT_COPIED] else s[K.SET_CRASH_REPORT_SUB], icon = Icons.Filled.BugReport,
                         onClick = { clipboard.setText(AnnotatedString(journal)); copied = true })
+                }
+                // Notes saved with the trial edition's "There's a problem here" button (NEW-02).
+                if (app.services.edition.trialTools) {
+                    var trialNotes by remember { mutableStateOf<String?>(null) }
+                    LaunchedEffect(Unit) { trialNotes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { app.services.platform.trialNotes() } }
+                    var notesCopied by remember { mutableStateOf(false) }
+                    trialNotes?.let { notes ->
+                        SettingsRow(s[K.SET_TRIAL_NOTES], subtitle = if (notesCopied) s[K.SET_TRIAL_NOTES_COPIED] else s.f(K.SET_TRIAL_NOTES_SUB, com.polyglot.academy.core.diagnostics.TrialNotes.count(notes)),
+                            icon = Icons.Filled.Flag, onClick = { clipboard.setText(AnnotatedString(notes)); notesCopied = true })
+                    }
                 }
                 SettingsRow(s[K.SET_HELP], icon = Icons.AutoMirrored.Filled.HelpOutline, onClick = { go(SettingsSection.HELP) })
                 SettingsRow(s[K.SET_ABOUT], icon = Icons.Filled.Info, onClick = { go(SettingsSection.ABOUT) })

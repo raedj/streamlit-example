@@ -102,6 +102,8 @@ class AndroidPlatformServices(private val context: Context) : PlatformServices {
     override val hasHomeWidget = true
     override fun crashJournal(): String? = CrashFiles.read(context)
     override fun clearCrashJournal() = CrashFiles.clear(context)
+    override fun trialNotes(): String? = CrashFiles.readTrialNotes(context)
+    override fun saveTrialNotes(notes: String?) = CrashFiles.saveTrialNotes(context, notes)
 
     /** Renders pages with the framework PdfRenderer (needs a seekable file, so a private temp copy is used). */
     override suspend fun renderPdfPages(pdf: ByteArray, maxPages: Int): List<OcrPage>? = withContext(Dispatchers.IO) {
