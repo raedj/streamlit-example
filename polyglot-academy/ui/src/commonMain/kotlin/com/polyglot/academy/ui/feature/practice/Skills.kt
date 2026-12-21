@@ -1,5 +1,6 @@
 package com.polyglot.academy.ui.feature.practice
 
+import com.polyglot.academy.ui.designsystem.PolyIcons
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -15,9 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Cancel
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -128,7 +126,7 @@ fun GrammarTopicScreen(topicId: String) {
         topic.examples.forEach { ex ->
             PolyCard(containerColor = if (ex.isIncorrect) c.errorContainer else c.card) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(if (ex.isIncorrect) Icons.Filled.Cancel else Icons.Filled.CheckCircle, null, tint = if (ex.isIncorrect) c.error else c.success)
+                    Icon(if (ex.isIncorrect) PolyIcons.Cancel else PolyIcons.CheckCircle, null, tint = if (ex.isIncorrect) c.error else c.success)
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
                         if (ex.isIncorrect) Text(s[K.GRAMMAR_INCORRECT], style = MaterialTheme.typography.labelMedium, color = c.error)
@@ -272,7 +270,7 @@ internal fun WritingFeedbackView(fb: WritingFeedback, lang: LanguageCode) {
             }
             val good = check == WritingCheck.GOOD_LENGTH || check == WritingCheck.USED_SUGGESTED_WORDS
             Row(verticalAlignment = Alignment.Top) {
-                Icon(if (good) Icons.Filled.CheckCircle else Icons.Filled.Cancel, null, tint = if (good) c.success else c.warning, modifier = Modifier.size(20.dp))
+                Icon(if (good) PolyIcons.CheckCircle else PolyIcons.Cancel, null, tint = if (good) c.success else c.warning, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(text, style = MaterialTheme.typography.bodyMedium)
             }

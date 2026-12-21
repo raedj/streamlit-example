@@ -1,5 +1,6 @@
 package com.polyglot.academy.ui.feature.common
 
+import com.polyglot.academy.ui.designsystem.PolyIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -7,8 +8,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -60,7 +59,7 @@ fun TrialReportButton(widthDp: Dp, heightDp: Dp, modifier: Modifier = Modifier) 
             .clickable { open = true }
             .semantics { contentDescription = label; role = Role.Button },
         contentAlignment = Alignment.Center,
-    ) { Icon(Icons.Filled.Flag, null, tint = c.surface, modifier = Modifier.size(16.dp)) }
+    ) { Icon(PolyIcons.Flag, null, tint = c.surface, modifier = Modifier.size(16.dp)) }
     if (!open) return
 
     val density = LocalDensity.current

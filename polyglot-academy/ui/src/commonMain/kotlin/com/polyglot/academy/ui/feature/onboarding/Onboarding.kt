@@ -1,5 +1,6 @@
 package com.polyglot.academy.ui.feature.onboarding
 
+import com.polyglot.academy.ui.designsystem.PolyIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,8 +17,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -308,7 +307,7 @@ private fun Header(title: String, body: String) {
 @Composable
 internal fun Bullet(text: String) {
     Row(verticalAlignment = Alignment.Top) {
-        Icon(Icons.Filled.CheckCircle, null, tint = PolyglotTheme.colors.success, modifier = Modifier.size(20.dp).padding(top = 2.dp))
+        Icon(PolyIcons.CheckCircle, null, tint = PolyglotTheme.colors.success, modifier = Modifier.size(20.dp).padding(top = 2.dp))
         Spacer(Modifier.size(10.dp))
         Text(text, style = MaterialTheme.typography.bodyMedium, color = PolyglotTheme.colors.textPrimary)
     }

@@ -1,5 +1,6 @@
 package com.polyglot.academy.ui.feature.lesson
 
+import com.polyglot.academy.ui.designsystem.PolyIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -16,10 +17,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -279,8 +276,8 @@ private fun LessonPlayer(lesson: Lesson, restart: Boolean, onRetry: () -> Unit) 
         // The app draws edge to edge: the real status-bar height replaces a fixed 24dp, so the close
         // button clears tall cut-outs and desktop loses the empty band (UX-06).
         Row(Modifier.fillMaxWidth().windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.statusBars).padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { if (summary != null) app.nav.pop() else confirmExit = true }) { Icon(Icons.Filled.Close, s[K.CLOSE]) }
-            if (summary == null && index > 0) IconButton(onClick = { goBack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, s[K.PLAYER_PREVIOUS]) }
+            IconButton(onClick = { if (summary != null) app.nav.pop() else confirmExit = true }) { Icon(PolyIcons.Close, s[K.CLOSE]) }
+            if (summary == null && index > 0) IconButton(onClick = { goBack() }) { Icon(PolyIcons.ArrowBack, s[K.PLAYER_PREVIOUS]) }
             if (summary == null && index >= 0) {
                 val desc = s.f(K.PLAYER_PROGRESS, index + 1, lesson.exercises.size)
                 // The bar grows to the next step instead of jumping; at once with reduced motion.
@@ -294,7 +291,7 @@ private fun LessonPlayer(lesson: Lesson, restart: Boolean, onRetry: () -> Unit) 
                 )
                 Text("${index + 1}/${lesson.exercises.size}", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 12.dp))
                 // Back at an earlier exercise, the learner can step forward again without answering it.
-                if (revisiting && !answered) IconButton(onClick = { advance() }) { Icon(Icons.AutoMirrored.Filled.ArrowForward, s[K.PLAYER_NEXT]) }
+                if (revisiting && !answered) IconButton(onClick = { advance() }) { Icon(PolyIcons.ArrowForward, s[K.PLAYER_NEXT]) }
             }
         }
     }, bottomBar = {

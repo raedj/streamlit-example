@@ -1,14 +1,10 @@
 package com.polyglot.academy.ui.feature.practice
 
+import com.polyglot.academy.ui.designsystem.PolyIcons
 import kotlinx.datetime.number
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Chat
-import androidx.compose.material.icons.filled.AutoStories
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -133,12 +129,12 @@ private fun SpeakingStats(r: FluencyReport) {
     }
     val dash = "—"
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        StatTile(r.medianWordsPerTurn?.toString() ?: dash, s[K.SPEAKING_WORDS_PER_TURN], Icons.AutoMirrored.Filled.Chat, c.primary, Modifier.weight(1f))
-        StatTile(r.longestTurnWords?.toString() ?: dash, s[K.SPEAKING_LONGEST], Icons.Filled.AutoStories, c.secondary, Modifier.weight(1f))
+        StatTile(r.medianWordsPerTurn?.toString() ?: dash, s[K.SPEAKING_WORDS_PER_TURN], PolyIcons.Chat, c.primary, Modifier.weight(1f))
+        StatTile(r.longestTurnWords?.toString() ?: dash, s[K.SPEAKING_LONGEST], PolyIcons.AutoStories, c.secondary, Modifier.weight(1f))
     }
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        StatTile(r.wordsPerMinute?.toString() ?: dash, s[K.SPEAKING_WPM], Icons.Filled.Speed, c.accent, Modifier.weight(1f))
-        StatTile(r.spokenShare?.let { "${(it * 100).toInt()}%" } ?: dash, s[K.SPEAKING_SPOKEN_SHARE], Icons.Filled.Mic, c.info, Modifier.weight(1f))
+        StatTile(r.wordsPerMinute?.toString() ?: dash, s[K.SPEAKING_WPM], PolyIcons.Speed, c.accent, Modifier.weight(1f))
+        StatTile(r.spokenShare?.let { "${(it * 100).toInt()}%" } ?: dash, s[K.SPEAKING_SPOKEN_SHARE], PolyIcons.Mic, c.info, Modifier.weight(1f))
     }
     PolyCard {
         Text(r.lexicalVariety?.let { s.f(K.SPEAKING_VARIETY, (it * 100).toInt()) } ?: s[K.SPEAKING_VARIETY_LOW], style = MaterialTheme.typography.bodyMedium)

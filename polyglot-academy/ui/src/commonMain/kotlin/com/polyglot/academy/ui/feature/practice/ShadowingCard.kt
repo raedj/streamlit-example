@@ -1,13 +1,9 @@
 package com.polyglot.academy.ui.feature.practice
 
+import com.polyglot.academy.ui.designsystem.PolyIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.VolumeUp
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -98,7 +94,7 @@ internal fun ShadowingCard(sentence: String, language: LanguageCode, speaker: Sp
             SecondaryButton(s[K.SHADOW_LISTEN], {
                 job?.cancel()
                 job = scope.launch { playing = true; try { playModel()?.let { modelMillis = it } } finally { playing = false } }
-            }, Modifier.weight(1f), enabled = !recordingNow, icon = Icons.AutoMirrored.Filled.VolumeUp)
+            }, Modifier.weight(1f), enabled = !recordingNow, icon = PolyIcons.VolumeUp)
             PrimaryButton(if (recordingNow) s[K.SHADOW_STOP] else s[K.SHADOW_RECORD], {
                 if (recordingNow) { stopRequested = true; return@PrimaryButton }
                 job?.cancel(); speaker.stop()
@@ -127,7 +123,7 @@ internal fun ShadowingCard(sentence: String, language: LanguageCode, speaker: Sp
                     recording = pcm
                     result = Shadowing.check(pcm, modelMillis)
                 }
-            }, Modifier.weight(1f), icon = if (recordingNow) Icons.Filled.Stop else Icons.Filled.Mic)
+            }, Modifier.weight(1f), icon = if (recordingNow) PolyIcons.Stop else PolyIcons.Mic)
         }
         if (recordingNow) LabeledProgress(s[K.PRON_DETAIL_LISTENING], "", (level * 4f).coerceIn(0f, 1f))
         error?.let { Banner(BannerKind.WARNING, it) }
@@ -150,8 +146,8 @@ internal fun ShadowingCard(sentence: String, language: LanguageCode, speaker: Sp
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                SecondaryButton(s[K.SHADOW_PLAY_MINE], { launchPlayback(false) }, Modifier.weight(1f), enabled = !playing, icon = Icons.Filled.PlayArrow)
-                SecondaryButton(s[K.SHADOW_PLAY_BOTH], { launchPlayback(true) }, Modifier.weight(1f), enabled = !playing, icon = Icons.Filled.PlayArrow)
+                SecondaryButton(s[K.SHADOW_PLAY_MINE], { launchPlayback(false) }, Modifier.weight(1f), enabled = !playing, icon = PolyIcons.PlayArrow)
+                SecondaryButton(s[K.SHADOW_PLAY_BOTH], { launchPlayback(true) }, Modifier.weight(1f), enabled = !playing, icon = PolyIcons.PlayArrow)
             }
             Text(s[K.SHADOW_EAR], style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
         }

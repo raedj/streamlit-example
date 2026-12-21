@@ -1,5 +1,6 @@
 package com.polyglot.academy.ui.feature.tutor
 
+import com.polyglot.academy.ui.designsystem.PolyIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,11 +23,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.automirrored.filled.VolumeUp
-import androidx.compose.material.icons.filled.BookmarkAdd
-import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -122,7 +118,7 @@ fun ConversationScreen(tutorId: String, scenarioId: String?, offline: Boolean) {
         actions = {
             if (state.summary == null) {
                 IconButton(onClick = controller::toggleTranslations) {
-                    Icon(Icons.Filled.Translate, if (state.showTranslations) s[K.HIDE_TRANSLATION] else s[K.SHOW_TRANSLATION])
+                    Icon(PolyIcons.Translate, if (state.showTranslations) s[K.HIDE_TRANSLATION] else s[K.SHOW_TRANSLATION])
                 }
                 QuietButton(s[K.CONV_END], { confirmEnd = true })
             }
@@ -281,7 +277,7 @@ private fun TutorBubble(turn: ConversationTurn, state: ConversationState, contro
             Row(verticalAlignment = Alignment.CenterVertically) {
                 AudioButton(if (speaking) s[K.CONV_STOP_SPEAKING] else s[K.CONV_REPLAY], { if (speaking) controller.stopSpeaking() else controller.speak(turn) },
                     enabled = state.ttsAvailable, playing = speaking)
-                IconButton(onClick = onSave) { Icon(Icons.Filled.BookmarkAdd, s[K.CONV_SAVE], tint = c.textSecondary) }
+                IconButton(onClick = onSave) { Icon(PolyIcons.BookmarkAdd, s[K.CONV_SAVE], tint = c.textSecondary) }
             }
         }
     }
@@ -381,10 +377,10 @@ private fun InputBar(state: ConversationState, controller: ConversationControlle
             )
             // Hear the sentence before sending it (REC-018).
             if (text.isNotBlank() && state.ttsAvailable) IconButton(onClick = { controller.rehearse(text) }, enabled = !state.isBusy) {
-                Icon(Icons.AutoMirrored.Filled.VolumeUp, s[K.CONV_LISTEN_FIRST], tint = c.textSecondary)
+                Icon(PolyIcons.VolumeUp, s[K.CONV_LISTEN_FIRST], tint = c.textSecondary)
             }
             IconButton(onClick = { controller.sendText(text); text = "" }, enabled = text.isNotBlank() && !state.isBusy) {
-                Icon(Icons.AutoMirrored.Filled.Send, s[K.CONV_SEND], tint = if (text.isNotBlank()) c.primary else c.onDisabled)
+                Icon(PolyIcons.Send, s[K.CONV_SEND], tint = if (text.isNotBlank()) c.primary else c.onDisabled)
             }
             val avail = state.recognitionAvailable
             val micState = when {

@@ -1,5 +1,6 @@
 package com.polyglot.academy.ui.feature.common
 
+import com.polyglot.academy.ui.designsystem.PolyIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -9,9 +10,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.VolumeUp
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -108,8 +106,8 @@ private fun WordCard(tapped: String, entry: WordEntry?, language: LanguageCode, 
             Column(Modifier.weight(1f)) {
                 LearningText(entry?.term ?: tapped, language, style = MaterialTheme.typography.titleLarge, reading = entry?.pronunciation)
             }
-            IconButton(onClick = { speaker.play(entry?.term ?: tapped, language) }) { Icon(Icons.AutoMirrored.Filled.VolumeUp, s[K.PLAY_AUDIO]) }
-            IconButton(onClick = onClose) { Icon(Icons.Filled.Close, s[K.CLOSE]) }
+            IconButton(onClick = { speaker.play(entry?.term ?: tapped, language) }) { Icon(PolyIcons.VolumeUp, s[K.PLAY_AUDIO]) }
+            IconButton(onClick = onClose) { Icon(PolyIcons.Close, s[K.CLOSE]) }
         }
         if (entry == null) Text(s[K.LOOKUP_NOT_IN_LIST], style = MaterialTheme.typography.bodyMedium, color = c.textSecondary)
         else {

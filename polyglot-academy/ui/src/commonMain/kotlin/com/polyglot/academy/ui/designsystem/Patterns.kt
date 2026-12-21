@@ -39,10 +39,6 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -108,7 +104,7 @@ fun VerdictBar(
                 if (why != null && whyLabel != null) {
                     TextButton(onClick = { open = !open }, modifier = Modifier.semantics { if (openLabel.isNotEmpty()) stateDescription = if (open) openLabel else closedLabel }) {
                         Text(whyLabel, color = c.textPrimary)
-                        Icon(if (open) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, null, tint = c.iconTint)
+                        Icon(if (open) PolyIcons.ExpandLess else PolyIcons.ExpandMore, null, tint = c.iconTint)
                     }
                 }
             }
@@ -144,7 +140,7 @@ fun ExpandableSection(
                 .minTouchTarget().padding(vertical = PolyglotTheme.spacing.xs),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(if (open) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, null, tint = c.iconTint)
+            Icon(if (open) PolyIcons.ExpandLess else PolyIcons.ExpandMore, null, tint = c.iconTint)
             Spacer(Modifier.width(PolyglotTheme.spacing.sm))
             Text(title, style = MaterialTheme.typography.titleSmall, color = c.textPrimary, modifier = Modifier.weight(1f))
         }
@@ -228,7 +224,7 @@ fun ListRow(title: String, icon: androidx.compose.ui.graphics.vector.ImageVector
         Icon(icon, null, tint = c.iconTint)
         Spacer(Modifier.width(PolyglotTheme.spacing.md))
         Text(title, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, color = c.textPrimary)
-        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = c.iconTintMuted)
+        Icon(PolyIcons.KeyboardArrowRight, null, tint = c.iconTintMuted)
     }
 }
 

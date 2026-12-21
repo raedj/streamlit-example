@@ -11,6 +11,7 @@ import kotlin.test.assertTrue
  *
  * Allowed on purpose:
  * - designsystem/Tokens.kt: where the tokens live.
+ * - designsystem/PolyIcons.kt: the drawing colour of the icons, always replaced by a tint.
  * - designsystem/Illustrations.kt above HeroIllustration: the teacher portraits (skin, hair, eyes),
  *   which are character art and do not change with the theme.
  * - feature/me/PhotoImport.kt: the crop frame drawn over the learner's photo, which is the same
@@ -23,7 +24,7 @@ class HardcodedColourTest {
 
     internal fun offending(relative: String, text: String): List<String> {
         val body = when (relative) {
-            "designsystem/Tokens.kt", "feature/me/PhotoImport.kt", "feature/practice/Characters.kt" -> return emptyList()
+            "designsystem/Tokens.kt", "designsystem/PolyIcons.kt", "feature/me/PhotoImport.kt", "feature/practice/Characters.kt" -> return emptyList()
             "designsystem/Illustrations.kt" -> text.substringAfter("fun HeroIllustration(", "")
             else -> text
         }

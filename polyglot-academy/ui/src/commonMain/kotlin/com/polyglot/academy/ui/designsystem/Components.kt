@@ -40,18 +40,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.ErrorOutline
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Cancel
-import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.MicOff
-import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material.icons.automirrored.filled.VolumeUp
-import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -157,7 +145,7 @@ fun ScreenScaffold(
             TopAppBar(
                 title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() }) },
                 navigationIcon = {
-                    if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = backLabel) }
+                    if (onBack != null) IconButton(onClick = onBack) { Icon(PolyIcons.ArrowBack, contentDescription = backLabel) }
                 },
                 actions = actions,
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = c.background, titleContentColor = c.textPrimary),
@@ -328,10 +316,10 @@ fun Banner(kind: BannerKind, text: String, modifier: Modifier = Modifier, title:
     val c = PolyglotTheme.colors
     val kindLabel = LocalBannerKindLabel.current(kind)
     val (bg, fg, icon) = when (kind) {
-        BannerKind.INFO -> Triple(c.infoContainer, c.info, Icons.Filled.Info)
-        BannerKind.SUCCESS -> Triple(c.successContainer, c.success, Icons.Filled.CheckCircle)
-        BannerKind.WARNING -> Triple(c.warningContainer, c.warning, Icons.Filled.WarningAmber)
-        BannerKind.ERROR -> Triple(c.errorContainer, c.error, Icons.Filled.ErrorOutline)
+        BannerKind.INFO -> Triple(c.infoContainer, c.info, PolyIcons.Info)
+        BannerKind.SUCCESS -> Triple(c.successContainer, c.success, PolyIcons.CheckCircle)
+        BannerKind.WARNING -> Triple(c.warningContainer, c.warning, PolyIcons.WarningAmber)
+        BannerKind.ERROR -> Triple(c.errorContainer, c.error, PolyIcons.ErrorOutline)
     }
     Row(
         modifier.fillMaxWidth().clip(RoundedCornerShape(PolyglotTheme.radii.md)).background(bg).padding(PolyglotTheme.spacing.md)
@@ -571,10 +559,10 @@ enum class StatusKind { SUCCESS, WARNING, ERROR, INFO }
 fun StatusIcon(kind: StatusKind, description: String?, modifier: Modifier = Modifier, size: Dp = 20.dp) {
     val c = PolyglotTheme.colors
     val (icon, tint) = when (kind) {
-        StatusKind.SUCCESS -> Icons.Filled.CheckCircle to c.success
-        StatusKind.WARNING -> Icons.Filled.Warning to c.warning
-        StatusKind.ERROR -> Icons.Filled.Cancel to c.error
-        StatusKind.INFO -> Icons.Filled.Info to c.info
+        StatusKind.SUCCESS -> PolyIcons.CheckCircle to c.success
+        StatusKind.WARNING -> PolyIcons.Warning to c.warning
+        StatusKind.ERROR -> PolyIcons.Cancel to c.error
+        StatusKind.INFO -> PolyIcons.Info to c.info
     }
     Icon(icon, contentDescription = description, tint = tint, modifier = modifier.size(size))
 }
@@ -583,7 +571,7 @@ fun StatusIcon(kind: StatusKind, description: String?, modifier: Modifier = Modi
 fun AudioButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, playing: Boolean = false) {
     val c = PolyglotTheme.colors
     FilledTonalIconButton(onClick = onClick, enabled = enabled, modifier = modifier.size(48.dp).semantics { if (playing) stateDescription = label }) {
-        Icon(if (playing) Icons.Filled.Stop else Icons.AutoMirrored.Filled.VolumeUp, contentDescription = label, tint = if (enabled) c.primary else c.onDisabled)
+        Icon(if (playing) PolyIcons.Stop else PolyIcons.VolumeUp, contentDescription = label, tint = if (enabled) c.primary else c.onDisabled)
     }
 }
 
@@ -613,9 +601,9 @@ fun MicButton(state: MicVisualState, label: String, stateLabel: String, onClick:
         ) {
             when (state) {
                 MicVisualState.PROCESSING -> CircularProgressIndicator(Modifier.size(28.dp), color = c.onSecondary, strokeWidth = 3.dp)
-                MicVisualState.LISTENING -> Icon(Icons.Filled.Stop, null, tint = c.onError, modifier = Modifier.size(32.dp))
-                MicVisualState.UNAVAILABLE -> Icon(Icons.Filled.MicOff, null, tint = c.onDisabled, modifier = Modifier.size(30.dp))
-                MicVisualState.IDLE -> Icon(Icons.Filled.Mic, null, tint = c.onPrimary, modifier = Modifier.size(32.dp))
+                MicVisualState.LISTENING -> Icon(PolyIcons.Stop, null, tint = c.onError, modifier = Modifier.size(32.dp))
+                MicVisualState.UNAVAILABLE -> Icon(PolyIcons.MicOff, null, tint = c.onDisabled, modifier = Modifier.size(30.dp))
+                MicVisualState.IDLE -> Icon(PolyIcons.Mic, null, tint = c.onPrimary, modifier = Modifier.size(32.dp))
             }
         }
     }
@@ -668,7 +656,7 @@ fun FeedbackPanel(correct: Boolean, title: String, detail: String?, modifier: Mo
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(if (correct) Icons.Filled.CheckCircle else Icons.Filled.ErrorOutline, null, tint = if (correct) c.success else c.error,
+                Icon(if (correct) PolyIcons.CheckCircle else PolyIcons.ErrorOutline, null, tint = if (correct) c.success else c.error,
                     modifier = Modifier.graphicsLayer { scaleX = pop.value; scaleY = pop.value })
                 Spacer(Modifier.width(8.dp))
                 Text(title, style = MaterialTheme.typography.titleMedium, color = c.textPrimary, fontWeight = FontWeight.SemiBold)

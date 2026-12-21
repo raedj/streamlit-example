@@ -1,5 +1,6 @@
 package com.polyglot.academy.ui.feature.practice
 
+import com.polyglot.academy.ui.designsystem.PolyIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -9,11 +10,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.GraphicEq
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.Speed
-import androidx.compose.material.icons.filled.TaskAlt
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -138,7 +134,7 @@ internal fun DetailedPronunciationCard(reference: String, language: LanguageCode
                 val pcm = ByteArray(chunks.sumOf { it.size }).also { out -> var at = 0; chunks.forEach { it.copyInto(out, at); at += it.size } }
                 state = app.services.pronunciation.assess(language, reference, pcm).fold({ ScoringState.Done(it) }, { e -> failureState(e, s) })
             }
-        }, Modifier.fillMaxWidth(), enabled = state != ScoringState.Scoring, loading = state == ScoringState.Scoring, icon = Icons.Filled.Mic)
+        }, Modifier.fillMaxWidth(), enabled = state != ScoringState.Scoring, loading = state == ScoringState.Scoring, icon = PolyIcons.Mic)
         if (recording) {
             LabeledProgress(s[K.PRON_DETAIL_LISTENING], "", (level * 4f).coerceIn(0f, 1f))
         }
@@ -174,12 +170,12 @@ private fun ReportView(r: PronunciationReport, language: LanguageCode, selected:
     val c = PolyglotTheme.colors
     fun fmt(v: Double?) = v?.let { "${it.toInt()}" } ?: "—"
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        StatTile(fmt(r.overall ?: r.accuracy), s[K.PRON_SCORE_OVERALL], Icons.Filled.TaskAlt, scoreColor(r.overall ?: r.accuracy), Modifier.weight(1f))
-        StatTile(fmt(r.accuracy), s[K.PRON_SCORE_ACCURACY], Icons.Filled.GraphicEq, scoreColor(r.accuracy), Modifier.weight(1f))
+        StatTile(fmt(r.overall ?: r.accuracy), s[K.PRON_SCORE_OVERALL], PolyIcons.TaskAlt, scoreColor(r.overall ?: r.accuracy), Modifier.weight(1f))
+        StatTile(fmt(r.accuracy), s[K.PRON_SCORE_ACCURACY], PolyIcons.GraphicEq, scoreColor(r.accuracy), Modifier.weight(1f))
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        StatTile(fmt(r.fluency), s[K.PRON_SCORE_FLUENCY], Icons.Filled.Speed, scoreColor(r.fluency), Modifier.weight(1f))
-        StatTile(fmt(r.completeness), s[K.PRON_SCORE_COMPLETENESS], Icons.Filled.TaskAlt, scoreColor(r.completeness), Modifier.weight(1f))
+        StatTile(fmt(r.fluency), s[K.PRON_SCORE_FLUENCY], PolyIcons.Speed, scoreColor(r.fluency), Modifier.weight(1f))
+        StatTile(fmt(r.completeness), s[K.PRON_SCORE_COMPLETENESS], PolyIcons.TaskAlt, scoreColor(r.completeness), Modifier.weight(1f))
     }
     r.prosody?.let { Text(s.f(K.PRON_SCORE_PROSODY, it.toInt()), style = MaterialTheme.typography.bodyMedium) }
     if (r.recognizedText.isNotBlank()) Text(s.f(K.PRON_HEARD, r.recognizedText), style = MaterialTheme.typography.bodySmall, color = c.textSecondary)

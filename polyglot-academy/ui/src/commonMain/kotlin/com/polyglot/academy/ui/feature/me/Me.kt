@@ -1,16 +1,9 @@
 package com.polyglot.academy.ui.feature.me
 
+import com.polyglot.academy.ui.designsystem.PolyIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Assessment
-import androidx.compose.material.icons.filled.AutoStories
-import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.FolderOpen
-import androidx.compose.material.icons.automirrored.filled.Help
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -56,11 +49,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.LocalFireDepartment
-import androidx.compose.material.icons.filled.Replay
-import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -90,7 +78,7 @@ fun MeScreen() {
     var editingName by remember { mutableStateOf(false) }
     var choosingLanguage by remember { mutableStateOf(false) }
     ScrollScreen(s[K.ME_TITLE], showBack = false, tab = Tab.ME, actions = {
-        IconButton(onClick = { app.nav.push(Route.Settings) }) { Icon(Icons.Filled.Settings, s[K.ME_SETTINGS]) }
+        IconButton(onClick = { app.nav.push(Route.Settings) }) { Icon(PolyIcons.Settings, s[K.ME_SETTINGS]) }
     }) {
         val name = profile.displayName.ifBlank { s[K.PROFILE_ANONYMOUS] }
         PolyCard {
@@ -99,7 +87,7 @@ fun MeScreen() {
                     Text(name.take(1).uppercase(), style = MaterialTheme.typography.titleLarge, color = c.onPrimary, modifier = Modifier.clearAndSetSemantics {})
                 }
                 Text(name, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-                IconButton(onClick = { editingName = true }) { Icon(Icons.Filled.Edit, s[K.PROFILE_EDIT_NAME], tint = c.iconTint) }
+                IconButton(onClick = { editingName = true }) { Icon(PolyIcons.Edit, s[K.PROFILE_EDIT_NAME], tint = c.iconTint) }
             }
             // With larger text the button goes under the level instead of squeezing it.
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.CenterVertically) {
@@ -118,22 +106,22 @@ fun MeScreen() {
         else Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             // The tiles keep their place while the numbers load, so nothing below them jumps.
             val sum = snap?.summary
-            StatTile(sum?.observedLessonsCompleted?.toString() ?: "–", s[K.TOTAL_LESSONS], Icons.Filled.AutoStories, c.primary, Modifier.weight(1f).fillMaxHeight())
-            StatTile(sum?.observedWordsReviewed?.toString() ?: "–", s[K.TOTAL_REVIEWS], Icons.Filled.Replay, c.secondary, Modifier.weight(1f).fillMaxHeight())
-            StatTile(sum?.let { s.plural(K.DAYS, it.longestStreakDays) } ?: "–", s[K.TOTAL_STREAK], Icons.Filled.LocalFireDepartment, c.accent, Modifier.weight(1f).fillMaxHeight())
+            StatTile(sum?.observedLessonsCompleted?.toString() ?: "–", s[K.TOTAL_LESSONS], PolyIcons.AutoStories, c.primary, Modifier.weight(1f).fillMaxHeight())
+            StatTile(sum?.observedWordsReviewed?.toString() ?: "–", s[K.TOTAL_REVIEWS], PolyIcons.Replay, c.secondary, Modifier.weight(1f).fillMaxHeight())
+            StatTile(sum?.let { s.plural(K.DAYS, it.longestStreakDays) } ?: "–", s[K.TOTAL_STREAK], PolyIcons.LocalFireDepartment, c.accent, Modifier.weight(1f).fillMaxHeight())
         }
 
         SectionHeader(s[K.ME_TOOLS])
         PolyCard(contentPadding = 12.dp) {
-            ListRow(s[K.ME_VOCAB], Icons.Filled.AutoStories, { app.nav.push(Route.Vocabulary) })
-            ListRow(s[K.ME_LIBRARY], Icons.Filled.FolderOpen, { app.nav.push(Route.Library) })
-            ListRow(s[K.ME_PLAN], Icons.Filled.CalendarMonth, { app.nav.push(Route.Plan) })
-            ListRow(s[K.ME_HISTORY], Icons.Filled.History, { app.nav.push(Route.History) })
-            ListRow(s[K.ME_ASSESS], Icons.Filled.Assessment, { app.nav.push(Route.Assessment(active)) })
+            ListRow(s[K.ME_VOCAB], PolyIcons.AutoStories, { app.nav.push(Route.Vocabulary) })
+            ListRow(s[K.ME_LIBRARY], PolyIcons.FolderOpen, { app.nav.push(Route.Library) })
+            ListRow(s[K.ME_PLAN], PolyIcons.CalendarMonth, { app.nav.push(Route.Plan) })
+            ListRow(s[K.ME_HISTORY], PolyIcons.History, { app.nav.push(Route.History) })
+            ListRow(s[K.ME_ASSESS], PolyIcons.Assessment, { app.nav.push(Route.Assessment(active)) })
         }
         SectionHeader(s[K.ME_SUPPORT])
         PolyCard(contentPadding = 12.dp) {
-            ListRow(s[K.ME_HELP], Icons.AutoMirrored.Filled.Help, { app.nav.push(Route.SettingsPage(SettingsSection.HELP)) })
+            ListRow(s[K.ME_HELP], PolyIcons.Help, { app.nav.push(Route.SettingsPage(SettingsSection.HELP)) })
         }
     }
     if (editingName) NameDialog(profile.displayName, { editingName = false }) { new ->
@@ -173,13 +161,13 @@ private fun LanguageSheet(scope: kotlinx.coroutines.CoroutineScope, onClose: () 
                 if (code == profile.activeLearningLanguage) Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(Labels.language(s, code), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                     StatusChip(StatusKind.SUCCESS, s[K.PROFILE_ACTIVE])
-                } else ListRow(s.f(K.PROFILE_MAKE_ACTIVE, Labels.language(s, code)), Icons.Filled.Translate, {
+                } else ListRow(s.f(K.PROFILE_MAKE_ACTIVE, Labels.language(s, code)), PolyIcons.Translate, {
                     onClose(); scope.launch { app.services.store.updateProfile { it.copy(activeLearningLanguage = code) } }
                 })
             }
             if (available.isNotEmpty()) {
                 SectionHeader(s[K.PROFILE_ADD_LANGUAGE])
-                available.forEach { code -> ListRow(Labels.language(s, code), Icons.Filled.Add, { adding = code }) }
+                available.forEach { code -> ListRow(Labels.language(s, code), PolyIcons.Add, { adding = code }) }
             }
         }
     }

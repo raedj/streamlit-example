@@ -1,13 +1,9 @@
 package com.polyglot.academy.ui.feature.progress
 
+import com.polyglot.academy.ui.designsystem.PolyIcons
 import kotlinx.datetime.number
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoStories
-import androidx.compose.material.icons.automirrored.filled.Chat
-import androidx.compose.material.icons.filled.LocalFireDepartment
-import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.Alignment
@@ -92,12 +88,12 @@ fun ProgressScreen() {
             val sum = data.summary
             val c = PolyglotTheme.colors
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                StatTile(sum.observedLessonsCompleted.toString(), s[K.TOTAL_LESSONS], Icons.Filled.AutoStories, c.primary, Modifier.weight(1f))
-                StatTile(sum.observedWordsReviewed.toString(), s[K.TOTAL_REVIEWS], Icons.Filled.Replay, c.secondary, Modifier.weight(1f))
+                StatTile(sum.observedLessonsCompleted.toString(), s[K.TOTAL_LESSONS], PolyIcons.AutoStories, c.primary, Modifier.weight(1f))
+                StatTile(sum.observedWordsReviewed.toString(), s[K.TOTAL_REVIEWS], PolyIcons.Replay, c.secondary, Modifier.weight(1f))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                StatTile(sum.observedSpeakingTurns.toString(), s[K.TOTAL_SPEAKING], Icons.AutoMirrored.Filled.Chat, c.info, Modifier.weight(1f))
-                StatTile(s.plural(K.DAYS, sum.longestStreakDays), s[K.TOTAL_STREAK], Icons.Filled.LocalFireDepartment, c.accent, Modifier.weight(1f))
+                StatTile(sum.observedSpeakingTurns.toString(), s[K.TOTAL_SPEAKING], PolyIcons.Chat, c.info, Modifier.weight(1f))
+                StatTile(s.plural(K.DAYS, sum.longestStreakDays), s[K.TOTAL_STREAK], PolyIcons.LocalFireDepartment, c.accent, Modifier.weight(1f))
             }
 
             if (data.achievements.isNotEmpty()) {

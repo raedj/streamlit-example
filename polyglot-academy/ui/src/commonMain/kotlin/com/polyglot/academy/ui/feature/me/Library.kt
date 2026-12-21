@@ -1,14 +1,10 @@
 package com.polyglot.academy.ui.feature.me
 
+import com.polyglot.academy.ui.designsystem.PolyIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CameraAlt
-import androidx.compose.material.icons.filled.ContentPaste
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
@@ -128,7 +124,7 @@ fun VocabularyScreen() {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Pill(when (st?.phase) { null, ReviewPhase.NEW -> s[K.VOCAB_STATUS_NEW]; ReviewPhase.LEARNING, ReviewPhase.RELEARNING -> s[K.VOCAB_STATUS_LEARNING]; ReviewPhase.REVIEW -> s[K.VOCAB_STATUS_REVIEW] })
                         st?.let { Pill(if (it.dueAtMillis <= now) s[K.VOCAB_DUE_NOW] else s.f(K.VOCAB_NEXT_REVIEW, s.f(K.IN_TIME, Labels.duration(s, it.dueAtMillis - now)))) }
-                        if (v.source != VocabularySource.BUILT_IN) IconButton(onClick = { scope.launch { app.services.store.removeVocabulary(v.id) } }) { Icon(Icons.Filled.Delete, s[K.REMOVE]) }
+                        if (v.source != VocabularySource.BUILT_IN) IconButton(onClick = { scope.launch { app.services.store.removeVocabulary(v.id) } }) { Icon(PolyIcons.Delete, s[K.REMOVE]) }
                     }
                 }
             }
@@ -143,7 +139,7 @@ fun VocabularyScreen() {
                             if (p.meaning.isNotBlank()) Text(p.meaning, style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
                         }
                         AudioButton(s[K.PLAY_AUDIO], { speaker.toggle(p.text, lang) }, playing = speaker.playingText == p.text)
-                        IconButton(onClick = { scope.launch { app.services.store.removePhrase(p.id) } }) { Icon(Icons.Filled.Delete, s[K.REMOVE]) }
+                        IconButton(onClick = { scope.launch { app.services.store.removePhrase(p.id) } }) { Icon(PolyIcons.Delete, s[K.REMOVE]) }
                     }
                 }
             }
@@ -229,13 +225,13 @@ fun LibraryScreen() {
                     SecondaryButton(s[K.LIBRARY_IMPORT_FILE], {
                         if (!app.platformUi.canPickFiles) toast(s[K.MATERIAL_PICKER_UNAVAILABLE])
                         else scope.launch { app.platformUi.pickFile()?.let { f -> runImport(ImportInput(f.name, f.mimeType, f.name, f.sizeBytes, f.text, f.bytes), false, f.localPath) } }
-                    }, Modifier.weight(1f), icon = Icons.Filled.UploadFile)
-                    PrimaryButton(s[K.LIBRARY_PASTE], { pasting = true }, Modifier.weight(1f), icon = Icons.Filled.ContentPaste)
+                    }, Modifier.weight(1f), icon = PolyIcons.UploadFile)
+                    PrimaryButton(s[K.LIBRARY_PASTE], { pasting = true }, Modifier.weight(1f), icon = PolyIcons.ContentPaste)
                 }
                 // The system camera app takes the photo, so the app needs no camera permission.
                 if (app.platformUi.canTakePhoto) SecondaryButton(s[K.PHOTO_TAKE], {
                     scope.launch { app.platformUi.takePhoto()?.let { PendingPhoto.bytes = it; app.nav.push(Route.PhotoImport) } }
-                }, Modifier.fillMaxWidth(), icon = Icons.Filled.CameraAlt)
+                }, Modifier.fillMaxWidth(), icon = PolyIcons.CameraAlt)
                 progress?.let { f ->
                     Text(s.f(K.MATERIAL_PROCESSING, (f * 100).toInt()))
                     LinearProgressIndicator(progress = { f }, modifier = Modifier.fillMaxWidth(), drawStopIndicator = {})
@@ -337,7 +333,7 @@ fun MaterialScreen(materialId: String) {
     var confirmDelete by remember { mutableStateOf(false) }
     var added by remember { mutableStateOf(false) }
     ScrollScreen(material?.title ?: s[K.LIBRARY_TITLE], actions = {
-        if (material != null) IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Filled.Delete, s[K.DELETE]) }
+        if (material != null) IconButton(onClick = { confirmDelete = true }) { Icon(PolyIcons.Delete, s[K.DELETE]) }
     }) {
         if (materials == null) return@ScrollScreen
         if (material == null) { com.polyglot.academy.ui.app.NotFound(s[K.LESSON_NOT_FOUND]); return@ScrollScreen }

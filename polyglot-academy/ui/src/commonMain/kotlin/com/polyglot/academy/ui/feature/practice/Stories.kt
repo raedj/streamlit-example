@@ -1,5 +1,6 @@
 package com.polyglot.academy.ui.feature.practice
 
+import com.polyglot.academy.ui.designsystem.PolyIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -10,11 +11,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material.icons.filled.Translate
-import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -261,10 +257,10 @@ private fun StoryReader(data: ReaderData) {
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { speaker.play(sentence, lang) }) { Icon(Icons.AutoMirrored.Filled.VolumeUp, s[K.PLAY_AUDIO]) }
-                    IconButton(onClick = { translated = if (i in translated) translated - i else translated + i }) { Icon(Icons.Filled.Translate, s[K.STORY_TRANSLATE]) }
+                    IconButton(onClick = { speaker.play(sentence, lang) }) { Icon(PolyIcons.VolumeUp, s[K.PLAY_AUDIO]) }
+                    IconButton(onClick = { translated = if (i in translated) translated - i else translated + i }) { Icon(PolyIcons.Translate, s[K.STORY_TRANSLATE]) }
                     if (canRecognize) IconButton(onClick = { readAloud(i) }) {
-                        if (listeningAt == i) Icon(Icons.Filled.Stop, s[K.CONV_MIC_STOP], tint = c.error) else Icon(Icons.Filled.Mic, s[K.READING_ALOUD])
+                        if (listeningAt == i) Icon(PolyIcons.Stop, s[K.CONV_MIC_STOP], tint = c.error) else Icon(PolyIcons.Mic, s[K.READING_ALOUD])
                     }
                 }
                 aloud[i]?.let { ReadAloudView(it, lang) }

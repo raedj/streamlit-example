@@ -1,26 +1,11 @@
 package com.polyglot.academy.ui.feature.settings
 
+import com.polyglot.academy.ui.designsystem.PolyIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.HelpOutline
-import androidx.compose.material.icons.filled.Accessibility
-import androidx.compose.material.icons.filled.BugReport
-import androidx.compose.material.icons.filled.Flag
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Language
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Memory
-import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.RecordVoiceOver
-import androidx.compose.material.icons.filled.School
-import androidx.compose.material.icons.filled.SmartToy
-import androidx.compose.material.icons.filled.Storage
-import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -93,8 +78,6 @@ import com.polyglot.academy.ui.navigation.Route
 import com.polyglot.academy.ui.navigation.SettingsSection
 import kotlinx.coroutines.launch
 import androidx.compose.material3.Icon
-import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.stateDescription
@@ -109,16 +92,16 @@ fun SettingsScreen() {
         PolyCard(contentPadding = 0.dp) {
             Column {
                 fun go(section: SettingsSection) = app.nav.push(Route.SettingsPage(section))
-                SettingsRow(s[K.SET_APPEARANCE], subtitle = Labels.theme(s, app.settings.theme), icon = Icons.Filled.Palette, onClick = { go(SettingsSection.APPEARANCE) })
-                SettingsRow(s[K.SET_LANGUAGES], subtitle = Labels.language(s, app.profile.interfaceLanguage), icon = Icons.Filled.Language, onClick = { go(SettingsSection.LANGUAGES) })
-                SettingsRow(s[K.SET_LEARNING], subtitle = s.plural(K.MINUTES, app.profile.dailyMinutes), icon = Icons.Filled.School, onClick = { go(SettingsSection.LEARNING) })
-                SettingsRow(s[K.SET_SPEECH], icon = Icons.Filled.RecordVoiceOver, onClick = { go(SettingsSection.SPEECH) })
-                SettingsRow(s[K.SET_ACCESSIBILITY], icon = Icons.Filled.Accessibility, onClick = { go(SettingsSection.ACCESSIBILITY) })
+                SettingsRow(s[K.SET_APPEARANCE], subtitle = Labels.theme(s, app.settings.theme), icon = PolyIcons.Palette, onClick = { go(SettingsSection.APPEARANCE) })
+                SettingsRow(s[K.SET_LANGUAGES], subtitle = Labels.language(s, app.profile.interfaceLanguage), icon = PolyIcons.Language, onClick = { go(SettingsSection.LANGUAGES) })
+                SettingsRow(s[K.SET_LEARNING], subtitle = s.plural(K.MINUTES, app.profile.dailyMinutes), icon = PolyIcons.School, onClick = { go(SettingsSection.LEARNING) })
+                SettingsRow(s[K.SET_SPEECH], icon = PolyIcons.RecordVoiceOver, onClick = { go(SettingsSection.SPEECH) })
+                SettingsRow(s[K.SET_ACCESSIBILITY], icon = PolyIcons.Accessibility, onClick = { go(SettingsSection.ACCESSIBILITY) })
                 Divider()
-                SettingsRow(s[K.SET_PRIVACY], subtitle = if (privacy.cloudAiEnabled) s[K.SET_PRIVACY_SUMMARY_CLOUD] else s[K.SET_PRIVACY_SUMMARY_LOCAL], icon = Icons.Filled.Lock, onClick = { go(SettingsSection.PRIVACY) })
-                SettingsRow(s[K.SET_NOTIFICATIONS], subtitle = if (app.settings.reminders.enabled) s[K.ON] else s[K.OFF], icon = Icons.Filled.Notifications, onClick = { go(SettingsSection.REMINDERS) })
-                SettingsRow(s[K.SET_DATA], icon = Icons.Filled.Storage, onClick = { go(SettingsSection.DATA) })
-                SettingsRow(s[K.SET_PERMISSIONS], icon = Icons.Filled.VerifiedUser, onClick = { go(SettingsSection.PERMISSIONS) })
+                SettingsRow(s[K.SET_PRIVACY], subtitle = if (privacy.cloudAiEnabled) s[K.SET_PRIVACY_SUMMARY_CLOUD] else s[K.SET_PRIVACY_SUMMARY_LOCAL], icon = PolyIcons.Lock, onClick = { go(SettingsSection.PRIVACY) })
+                SettingsRow(s[K.SET_NOTIFICATIONS], subtitle = if (app.settings.reminders.enabled) s[K.ON] else s[K.OFF], icon = PolyIcons.Notifications, onClick = { go(SettingsSection.REMINDERS) })
+                SettingsRow(s[K.SET_DATA], icon = PolyIcons.Storage, onClick = { go(SettingsSection.DATA) })
+                SettingsRow(s[K.SET_PERMISSIONS], icon = PolyIcons.VerifiedUser, onClick = { go(SettingsSection.PERMISSIONS) })
                 Divider()
                 // Shown only after the app recorded a crash or a background error (ENG-04): copying it is the learner's choice.
                 var crashJournal by remember { mutableStateOf<String?>(null) }
@@ -126,7 +109,7 @@ fun SettingsScreen() {
                 @Suppress("DEPRECATION") val clipboard = LocalClipboardManager.current
                 var copied by remember { mutableStateOf(false) }
                 crashJournal?.let { journal ->
-                    SettingsRow(s[K.SET_CRASH_REPORT], subtitle = if (copied) s[K.SET_CRASH_REPORT_COPIED] else s[K.SET_CRASH_REPORT_SUB], icon = Icons.Filled.BugReport,
+                    SettingsRow(s[K.SET_CRASH_REPORT], subtitle = if (copied) s[K.SET_CRASH_REPORT_COPIED] else s[K.SET_CRASH_REPORT_SUB], icon = PolyIcons.BugReport,
                         onClick = { clipboard.setText(AnnotatedString(journal)); copied = true })
                 }
                 // Notes saved with the trial edition's "There's a problem here" button (NEW-02).
@@ -136,21 +119,21 @@ fun SettingsScreen() {
                     var notesCopied by remember { mutableStateOf(false) }
                     trialNotes?.let { notes ->
                         SettingsRow(s[K.SET_TRIAL_NOTES], subtitle = if (notesCopied) s[K.SET_TRIAL_NOTES_COPIED] else s.f(K.SET_TRIAL_NOTES_SUB, com.polyglot.academy.core.diagnostics.TrialNotes.count(notes)),
-                            icon = Icons.Filled.Flag, onClick = { clipboard.setText(AnnotatedString(notes)); notesCopied = true })
+                            icon = PolyIcons.Flag, onClick = { clipboard.setText(AnnotatedString(notes)); notesCopied = true })
                     }
                 }
-                SettingsRow(s[K.SET_HELP], icon = Icons.AutoMirrored.Filled.HelpOutline, onClick = { go(SettingsSection.HELP) })
-                SettingsRow(s[K.SET_ABOUT], icon = Icons.Filled.Info, onClick = { go(SettingsSection.ABOUT) })
+                SettingsRow(s[K.SET_HELP], icon = PolyIcons.HelpOutline, onClick = { go(SettingsSection.HELP) })
+                SettingsRow(s[K.SET_ABOUT], icon = PolyIcons.Info, onClick = { go(SettingsSection.ABOUT) })
                 Divider()
                 // Keys and models are for those who want them; most learners never need to see them.
                 var advanced by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-                SettingsRow(s[K.SET_ADVANCED], subtitle = s[K.SET_ADVANCED_SUB], icon = Icons.Filled.Memory, onClick = { advanced = !advanced },
+                SettingsRow(s[K.SET_ADVANCED], subtitle = s[K.SET_ADVANCED_SUB], icon = PolyIcons.Memory, onClick = { advanced = !advanced },
                     modifier = Modifier.semantics { stateDescription = s[if (advanced) K.STATE_OPEN else K.STATE_CLOSED] },
-                    trailing = { Icon(if (advanced) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, null, tint = PolyglotTheme.colors.iconTint) })
+                    trailing = { Icon(if (advanced) PolyIcons.ExpandLess else PolyIcons.ExpandMore, null, tint = PolyglotTheme.colors.iconTint) })
                 if (advanced) {
-                    SettingsRow(s[K.SET_AI_PROVIDERS], subtitle = s[K.SET_AI_PROVIDERS_SUB], icon = Icons.Filled.SmartToy, onClick = { go(SettingsSection.PROVIDERS) })
-                    SettingsRow(s[K.SET_VOICE], subtitle = s[K.SET_VOICE_SUB], icon = Icons.Filled.RecordVoiceOver, onClick = { go(SettingsSection.VOICE) })
-                    SettingsRow(s[K.SET_LOCAL_MODELS], subtitle = s[K.SET_LOCAL_MODELS_SUB], icon = Icons.Filled.Memory, onClick = { go(SettingsSection.LOCAL_MODELS) })
+                    SettingsRow(s[K.SET_AI_PROVIDERS], subtitle = s[K.SET_AI_PROVIDERS_SUB], icon = PolyIcons.AiTutor, onClick = { go(SettingsSection.PROVIDERS) })
+                    SettingsRow(s[K.SET_VOICE], subtitle = s[K.SET_VOICE_SUB], icon = PolyIcons.RecordVoiceOver, onClick = { go(SettingsSection.VOICE) })
+                    SettingsRow(s[K.SET_LOCAL_MODELS], subtitle = s[K.SET_LOCAL_MODELS_SUB], icon = PolyIcons.Memory, onClick = { go(SettingsSection.LOCAL_MODELS) })
                 }
             }
         }

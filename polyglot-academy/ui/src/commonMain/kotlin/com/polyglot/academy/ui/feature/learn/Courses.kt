@@ -1,5 +1,6 @@
 package com.polyglot.academy.ui.feature.learn
 
+import com.polyglot.academy.ui.designsystem.PolyIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -9,13 +10,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bookmark
-import androidx.compose.material.icons.filled.BookmarkBorder
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.PlayCircle
-import androidx.compose.material.icons.filled.Work
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -100,7 +94,7 @@ fun CoursesScreen(trackId: String?, isTabRoot: Boolean) {
             curriculum.tracks.forEach { t ->
                 PolyCard(onClick = { app.nav.push(Route.Courses(t.id)) }) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconBadge(Icons.Filled.Work, PolyglotTheme.colors.secondary, PolyglotTheme.colors.secondaryContainer)
+                        IconBadge(PolyIcons.Work, PolyglotTheme.colors.secondary, PolyglotTheme.colors.secondaryContainer)
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(s.gloss(t.title), style = MaterialTheme.typography.titleMedium)
@@ -201,10 +195,10 @@ private fun UnitCard(unit: CourseUnit, lessons: Map<String, Lesson>, progress: M
             val unlocked = isTrack || sequencer.isUnlocked(lesson, start, progress)
             val below = !isTrack && lesson.level < start
             val (icon, tint, state) = when {
-                p?.passed == true -> Triple(Icons.Filled.CheckCircle, c.success,
+                p?.passed == true -> Triple(PolyIcons.CheckCircle, c.success,
                     s[if (com.polyglot.academy.core.learning.LessonStanding.isHeld(lesson.vocabularyIds, statesById)) K.LESSON_HELD else K.LESSON_PASSED])
-                !unlocked -> Triple(Icons.Filled.Lock, c.textMuted, s[K.LOCKED])
-                else -> Triple(Icons.Filled.PlayCircle, c.primary, lessonState(s, p))
+                !unlocked -> Triple(PolyIcons.Lock, c.textMuted, s[K.LOCKED])
+                else -> Triple(PolyIcons.PlayCircle, c.primary, lessonState(s, p))
             }
             Row(
                 Modifier.fillMaxWidth().semantics(mergeDescendants = true) { stateDescription = state }
@@ -254,7 +248,7 @@ fun LessonOverviewScreen(lessonId: String) {
     val enrollment = app.profile.enrollment(lesson.language)
     ScrollScreen(s.gloss(lesson.title), actions = {
         IconButton(onClick = { scope.launch { app.services.store.toggleBookmark(Bookmark(app.services.ids.newId("bm"), BookmarkKind.LESSON, lesson.id, app.services.clock.nowMillis())) } }) {
-            Icon(if (bookmarked) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder, if (bookmarked) s[K.LESSON_UNBOOKMARK] else s[K.LESSON_BOOKMARK])
+            Icon(if (bookmarked) PolyIcons.Bookmark else PolyIcons.BookmarkBorder, if (bookmarked) s[K.LESSON_UNBOOKMARK] else s[K.LESSON_BOOKMARK])
         }
     }) {
         Text(s.gloss(lesson.summary), style = MaterialTheme.typography.bodyLarge, color = c.textSecondary)

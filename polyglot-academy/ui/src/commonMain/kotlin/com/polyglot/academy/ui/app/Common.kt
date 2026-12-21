@@ -1,5 +1,6 @@
 package com.polyglot.academy.ui.app
 
+import com.polyglot.academy.ui.designsystem.PolyIcons
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -8,12 +9,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.RecordVoiceOver
-import androidx.compose.material.icons.filled.School
-import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -88,12 +83,13 @@ fun ScrollScreen(
     }
 }
 
+/** Each tab with its filled icon for the current tab and its outlined one for the others (ART-12). */
 private val tabs = listOf(
-    Triple(Tab.HOME, Icons.Filled.Home, K.NAV_HOME),
-    Triple(Tab.LEARN, Icons.Filled.School, K.NAV_LEARN),
-    Triple(Tab.PRACTICE, Icons.Filled.FitnessCenter, K.NAV_PRACTICE),
-    Triple(Tab.TUTORS, Icons.Filled.RecordVoiceOver, K.NAV_TUTORS),
-    Triple(Tab.ME, Icons.Filled.Person, K.NAV_ME),
+    Triple(Tab.HOME, PolyIcons.Home to PolyIcons.HomeOutlined, K.NAV_HOME),
+    Triple(Tab.LEARN, PolyIcons.School to PolyIcons.SchoolOutlined, K.NAV_LEARN),
+    Triple(Tab.PRACTICE, PolyIcons.FitnessCenter to PolyIcons.FitnessCenterOutlined, K.NAV_PRACTICE),
+    Triple(Tab.TUTORS, PolyIcons.RecordVoiceOver to PolyIcons.RecordVoiceOverOutlined, K.NAV_TUTORS),
+    Triple(Tab.ME, PolyIcons.Person to PolyIcons.PersonOutlined, K.NAV_ME),
 )
 
 /** The same five tabs as [AppBottomBar], down the side of a tablet or desktop window (on the right in Arabic). */
@@ -104,10 +100,10 @@ fun AppNavRail(current: Tab) {
     val c = PolyglotTheme.colors
     NavigationRail(Modifier.fillMaxHeight().testTag("nav-rail"), containerColor = c.surface) {
         Spacer(Modifier.weight(1f))
-        tabs.forEach { (tab, icon, key) ->
+        tabs.forEach { (tab, icons, key) ->
             NavigationRailItem(
                 selected = tab == current, onClick = { if (tab != current) app.nav.switchTab(tab) },
-                icon = { Icon(icon, contentDescription = null) },
+                icon = { Icon(if (tab == current) icons.first else icons.second, contentDescription = null) },
                 label = { Text(s[key], maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center) },
                 modifier = Modifier.padding(vertical = 4.dp),
                 colors = NavigationRailItemDefaults.colors(selectedIconColor = c.onPrimaryContainer, selectedTextColor = c.textPrimary, indicatorColor = c.primaryContainer),
@@ -127,10 +123,10 @@ fun AppBottomBar(current: Tab) {
     val density = androidx.compose.ui.platform.LocalDensity.current
     val labelDensity = androidx.compose.ui.unit.Density(density.density, minOf(density.fontScale, 1.3f))
     NavigationBar(Modifier.testTag("nav-bar"), containerColor = c.surface) {
-        tabs.forEach { (tab, icon, key) ->
+        tabs.forEach { (tab, icons, key) ->
             NavigationBarItem(
                 selected = tab == current, onClick = { if (tab != current) app.nav.switchTab(tab) },
-                icon = { Icon(icon, contentDescription = null) },
+                icon = { Icon(if (tab == current) icons.first else icons.second, contentDescription = null) },
                 label = {
                     androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides labelDensity) {
                         Text(s[key], maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)

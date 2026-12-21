@@ -1,5 +1,6 @@
 package com.polyglot.academy.ui.feature.practice
 
+import com.polyglot.academy.ui.designsystem.PolyIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -7,25 +8,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoStories
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.FormatListNumbered
-import androidx.compose.material.icons.filled.Flag
-import androidx.compose.material.icons.filled.Hearing
-import androidx.compose.material.icons.filled.Keyboard
-import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.automirrored.filled.Subject
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material.icons.filled.Draw
-import androidx.compose.material.icons.filled.RecordVoiceOver
-import androidx.compose.material.icons.filled.Luggage
-import androidx.compose.material.icons.filled.Replay
-import androidx.compose.material.icons.filled.ReportProblem
-import androidx.compose.material.icons.filled.Speed
-import androidx.compose.material.icons.filled.Spellcheck
-import androidx.compose.material.icons.filled.TheaterComedy
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -90,7 +72,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -118,45 +99,45 @@ internal class PracticeEntry(val title: K, val subtitle: K, val icon: ImageVecto
 /** The exercises for a skill in this language. All but the AI ones work without a key. */
 internal fun practiceEntries(group: PracticeGroup, language: LanguageCode): List<PracticeEntry> = when (group) {
     PracticeGroup.WORDS -> listOf(
-        PracticeEntry(K.PRACTICE_WORDLISTS, K.PRACTICE_WORDLISTS_SUB, Icons.Filled.FormatListNumbered, Route.WordLevels),
-        PracticeEntry(K.PRACTICE_VOCAB, K.PRACTICE_VOCAB_SUB, Icons.Filled.AutoStories, Route.Vocabulary),
-        PracticeEntry(K.PRACTICE_PHRASEBOOK, K.PRACTICE_PHRASEBOOK_SUB, Icons.Filled.Luggage, Route.Phrasebook),
+        PracticeEntry(K.PRACTICE_WORDLISTS, K.PRACTICE_WORDLISTS_SUB, PolyIcons.FormatListNumbered, Route.WordLevels),
+        PracticeEntry(K.PRACTICE_VOCAB, K.PRACTICE_VOCAB_SUB, PolyIcons.AutoStories, Route.Vocabulary),
+        PracticeEntry(K.PRACTICE_PHRASEBOOK, K.PRACTICE_PHRASEBOOK_SUB, PolyIcons.Luggage, Route.Phrasebook),
     )
     PracticeGroup.LISTENING -> listOf(
-        PracticeEntry(K.PRACTICE_SENT_LISTEN, K.PRACTICE_SENT_LISTEN_SUB, Icons.Filled.Hearing, Route.SentenceListening),
-        PracticeEntry(K.PRACTICE_LISTENING, K.PRACTICE_LISTENING_SUB, Icons.Filled.Keyboard, Route.Listening),
-        PracticeEntry(K.PRACTICE_SPEED, K.PRACTICE_SPEED_SUB, Icons.Filled.Speed, Route.SpeedDrill),
+        PracticeEntry(K.PRACTICE_SENT_LISTEN, K.PRACTICE_SENT_LISTEN_SUB, PolyIcons.Hearing, Route.SentenceListening),
+        PracticeEntry(K.PRACTICE_LISTENING, K.PRACTICE_LISTENING_SUB, PolyIcons.Keyboard, Route.Listening),
+        PracticeEntry(K.PRACTICE_SPEED, K.PRACTICE_SPEED_SUB, PolyIcons.Speed, Route.SpeedDrill),
     )
     PracticeGroup.SPEAKING -> buildList {
-        add(PracticeEntry(K.PRACTICE_GUIDED, K.PRACTICE_GUIDED_SUB, Icons.Filled.RecordVoiceOver, Route.GuidedDialogue))
-        add(PracticeEntry(K.PRACTICE_SCENARIOS, K.PRACTICE_SCENARIOS_SUB, Icons.Filled.TheaterComedy, Route.Scenarios))
-        add(PracticeEntry(K.PRACTICE_SPEAKING, K.PRACTICE_SPEAKING_SUB, Icons.Filled.Flag, Route.SpeakingPath))
-        add(PracticeEntry(K.PRACTICE_PRONUNCIATION, K.PRACTICE_PRONUNCIATION_SUB, Icons.Filled.Mic, Route.Pronunciation))
-        if (language == LanguageCode.MANDARIN) add(PracticeEntry(K.PRACTICE_TONES, K.PRACTICE_TONES_SUB, Icons.Filled.MusicNote, Route.Tones))
+        add(PracticeEntry(K.PRACTICE_GUIDED, K.PRACTICE_GUIDED_SUB, PolyIcons.RecordVoiceOver, Route.GuidedDialogue))
+        add(PracticeEntry(K.PRACTICE_SCENARIOS, K.PRACTICE_SCENARIOS_SUB, PolyIcons.TheaterComedy, Route.Scenarios))
+        add(PracticeEntry(K.PRACTICE_SPEAKING, K.PRACTICE_SPEAKING_SUB, PolyIcons.Mission, Route.SpeakingPath))
+        add(PracticeEntry(K.PRACTICE_PRONUNCIATION, K.PRACTICE_PRONUNCIATION_SUB, PolyIcons.Mic, Route.Pronunciation))
+        if (language == LanguageCode.MANDARIN) add(PracticeEntry(K.PRACTICE_TONES, K.PRACTICE_TONES_SUB, PolyIcons.Tone, Route.Tones))
     }
-    PracticeGroup.READING -> listOf(PracticeEntry(K.PRACTICE_READING, K.PRACTICE_READING_SUB, Icons.AutoMirrored.Filled.MenuBook, Route.Reading))
+    PracticeGroup.READING -> listOf(PracticeEntry(K.PRACTICE_READING, K.PRACTICE_READING_SUB, PolyIcons.MenuBook, Route.Reading))
     PracticeGroup.WRITING -> buildList {
-        add(PracticeEntry(K.PRACTICE_SENT_WRITE, K.PRACTICE_SENT_WRITE_SUB, Icons.AutoMirrored.Filled.Subject, Route.SentenceWriting))
-        add(PracticeEntry(K.PRACTICE_WRITING, K.PRACTICE_WRITING_SUB, Icons.Filled.Edit, Route.Writing))
-        if (language == LanguageCode.MANDARIN) add(PracticeEntry(K.PRACTICE_CHARS, K.PRACTICE_CHARS_SUB, Icons.Filled.Draw, Route.Characters))
-        if (com.polyglot.academy.core.arabic.ArabicLetters.supports(language)) add(PracticeEntry(K.PRACTICE_LETTERS, K.PRACTICE_LETTERS_SUB, Icons.Filled.Draw, Route.Letters))
+        add(PracticeEntry(K.PRACTICE_SENT_WRITE, K.PRACTICE_SENT_WRITE_SUB, PolyIcons.Subject, Route.SentenceWriting))
+        add(PracticeEntry(K.PRACTICE_WRITING, K.PRACTICE_WRITING_SUB, PolyIcons.Edit, Route.Writing))
+        if (language == LanguageCode.MANDARIN) add(PracticeEntry(K.PRACTICE_CHARS, K.PRACTICE_CHARS_SUB, PolyIcons.StrokeWriting, Route.Characters))
+        if (com.polyglot.academy.core.arabic.ArabicLetters.supports(language)) add(PracticeEntry(K.PRACTICE_LETTERS, K.PRACTICE_LETTERS_SUB, PolyIcons.StrokeWriting, Route.Letters))
     }
     PracticeGroup.GRAMMAR -> listOf(
-        PracticeEntry(K.PRACTICE_GRAMMAR, K.PRACTICE_GRAMMAR_SUB, Icons.Filled.Spellcheck, Route.Grammar),
-        PracticeEntry(K.PRACTICE_MISTAKES, K.PRACTICE_MISTAKES_SUB, Icons.Filled.ReportProblem, Route.Mistakes),
+        PracticeEntry(K.PRACTICE_GRAMMAR, K.PRACTICE_GRAMMAR_SUB, PolyIcons.Spellcheck, Route.Grammar),
+        PracticeEntry(K.PRACTICE_MISTAKES, K.PRACTICE_MISTAKES_SUB, PolyIcons.Weakness, Route.Mistakes),
     )
 }
 
 /** What the Practice tab lists: the due reviews, then one card per skill. A skill with a single exercise opens it directly. */
 internal fun practiceRoot(language: LanguageCode): List<PracticeEntry> =
-    listOf(PracticeEntry(K.PRACTICE_REVIEW, K.PRACTICE_REVIEW_SUB, Icons.Filled.Replay, Route.Review)) + PracticeGroup.entries.map { g ->
+    listOf(PracticeEntry(K.PRACTICE_REVIEW, K.PRACTICE_REVIEW_SUB, PolyIcons.SpacedReview, Route.Review)) + PracticeGroup.entries.map { g ->
         practiceEntries(g, language).singleOrNull() ?: PracticeEntry(groupTitle(g), K.valueOf("PRACTICE_GROUP_${g.name}_SUB"), when (g) {
-            PracticeGroup.WORDS -> Icons.Filled.FormatListNumbered
-            PracticeGroup.LISTENING -> Icons.Filled.Hearing
-            PracticeGroup.SPEAKING -> Icons.Filled.RecordVoiceOver
-            PracticeGroup.READING -> Icons.AutoMirrored.Filled.MenuBook
-            PracticeGroup.WRITING -> Icons.Filled.Edit
-            PracticeGroup.GRAMMAR -> Icons.Filled.Spellcheck
+            PracticeGroup.WORDS -> PolyIcons.FormatListNumbered
+            PracticeGroup.LISTENING -> PolyIcons.Hearing
+            PracticeGroup.SPEAKING -> PolyIcons.RecordVoiceOver
+            PracticeGroup.READING -> PolyIcons.MenuBook
+            PracticeGroup.WRITING -> PolyIcons.Edit
+            PracticeGroup.GRAMMAR -> PolyIcons.Spellcheck
         }, Route.Practice(g))
     }
 
@@ -400,7 +381,7 @@ private fun ReviewMenu(onPostpone: (Int) -> Unit, onRemove: () -> Unit) {
     val s = LocalStrings.current
     var open by remember { mutableStateOf(false) }
     Box {
-        IconButton(onClick = { open = true }) { Icon(Icons.Filled.MoreVert, s[K.REVIEW_OPTIONS]) }
+        IconButton(onClick = { open = true }) { Icon(PolyIcons.MoreVert, s[K.REVIEW_OPTIONS]) }
         DropdownMenu(open, onDismissRequest = { open = false }) {
             DropdownMenuItem(text = { Text(s[K.REVIEW_POSTPONE_DAY]) }, onClick = { open = false; onPostpone(1) })
             DropdownMenuItem(text = { Text(s[K.REVIEW_POSTPONE_WEEK]) }, onClick = { open = false; onPostpone(7) })

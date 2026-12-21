@@ -1,5 +1,6 @@
 package com.polyglot.academy.ui.feature.home
 
+import com.polyglot.academy.ui.designsystem.PolyIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -9,12 +10,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bolt
-import androidx.compose.material.icons.filled.LocalFireDepartment
-import androidx.compose.material.icons.filled.Replay
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -76,7 +71,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -107,7 +101,7 @@ fun HomeScreen() {
     }
     ScrollScreen(title = greeting, showBack = false, tab = Tab.HOME, wide = true, actions = {
         if (!app.services.edition.singleLanguage) LanguageSwitcher()
-        IconButton(onClick = { app.nav.push(Route.Search) }) { Icon(Icons.Filled.Search, s[K.SEARCH]) }
+        IconButton(onClick = { app.nav.push(Route.Search) }) { Icon(PolyIcons.Search, s[K.SEARCH]) }
     }) {
         if (offline) Banner(BannerKind.WARNING, s[K.OFFLINE_BANNER])
         LoadContent(loader) { data -> HomeContent(data) }
@@ -120,7 +114,7 @@ private fun LanguageSwitcher() {
     val s = LocalStrings.current
     val scope = rememberCoroutineScope()
     var open by remember { mutableStateOf(false) }
-    IconButton(onClick = { open = true }) { Icon(Icons.Filled.Translate, s[K.HOME_SWITCH_LANGUAGE]) }
+    IconButton(onClick = { open = true }) { Icon(PolyIcons.Bilingual, s[K.HOME_SWITCH_LANGUAGE]) }
     DropdownMenu(open, onDismissRequest = { open = false }) {
         Languages.all.filter { it.code != app.profile.nativeLanguage && app.services.edition.canLearn(it.code) }.forEach { lp ->
             DropdownMenuItem(
@@ -190,7 +184,7 @@ private fun RecommendationCard(rec: Recommendation, snap: DashboardSnapshot) {
     val reason = if (rec.reason == RecommendationReason.MANY_REVIEWS_DUE) s.plural(K.REASON_MANY_REVIEWS_DUE, snap.dueReviews) else Labels.reason(s, rec.reason)
     PolyCard(containerColor = c.primaryContainer.copy(alpha = if (c.isDark) 0.4f else 0.55f)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconBadge(Icons.Filled.Bolt, c.onPrimary, c.primary, size = 40.dp)
+            IconBadge(PolyIcons.Bolt, c.onPrimary, c.primary, size = 40.dp)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(s[K.HOME_RECOMMENDED], style = MaterialTheme.typography.labelMedium, color = c.primary)
@@ -284,8 +278,8 @@ private fun TodayCard(data: HomeData) {
             }
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            TodayLine(Icons.Filled.Replay, c.secondary, if (snap.dueReviews > 0) s.plural(K.HOME_REVIEWS_DUE, snap.dueReviews) else s[K.HOME_NO_REVIEWS])
-            if (snap.profile.showPointsAndStreak) TodayLine(Icons.Filled.LocalFireDepartment, c.accent,
+            TodayLine(PolyIcons.Replay, c.secondary, if (snap.dueReviews > 0) s.plural(K.HOME_REVIEWS_DUE, snap.dueReviews) else s[K.HOME_NO_REVIEWS])
+            if (snap.profile.showPointsAndStreak) TodayLine(PolyIcons.LocalFireDepartment, c.accent,
                 if (loop.streakDays > 0) s.plural(K.HOME_STREAK, loop.streakDays) else s[K.HOME_STREAK_START])
         }
         if (snap.profile.showPointsAndStreak && loop.quests.isNotEmpty()) {
@@ -295,7 +289,7 @@ private fun TodayCard(data: HomeData) {
             ) {
                 Text(s[K.GAME_QUESTS], Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
                 Text("${loop.quests.count { it.done }}/${loop.quests.size}", style = MaterialTheme.typography.labelLarge)
-                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = c.iconTint)
+                Icon(PolyIcons.KeyboardArrowRight, null, tint = c.iconTint)
             }
         }
     }
@@ -316,7 +310,7 @@ private fun QuestsSheet(loop: com.polyglot.academy.core.gamification.DailyLoop, 
                     color = if (q.done) c.success else c.primary)
             }
             Text(s.f(K.GAME_LEVEL, loop.level, loop.xpIntoLevel, loop.xpForLevel), style = MaterialTheme.typography.bodyMedium)
-            if (loop.freezes > 0) Text(s.plural(K.GAME_FREEZES, loop.freezes), style = MaterialTheme.typography.bodyMedium)
+            if (loop.freezes > 0) TodayLine(PolyIcons.RestDay, c.secondary, s.plural(K.GAME_FREEZES, loop.freezes))
             if (loop.freezeUsedRecently) Text(s[K.GAME_FREEZE_USED], style = MaterialTheme.typography.bodyMedium)
             Text(s.f(K.GAME_QUEST_BONUS, com.polyglot.academy.core.gamification.XpRules.QUEST_BONUS), style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
         }

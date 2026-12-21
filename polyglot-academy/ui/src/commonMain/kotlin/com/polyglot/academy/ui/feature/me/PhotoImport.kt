@@ -1,5 +1,6 @@
 package com.polyglot.academy.ui.feature.me
 
+import com.polyglot.academy.ui.designsystem.PolyIcons
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -11,10 +12,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CameraAlt
-import androidx.compose.material.icons.filled.Crop
-import androidx.compose.material.icons.filled.Rotate90DegreesCw
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -158,16 +155,16 @@ fun PhotoImportScreen() {
         val bitmap = image
         if (photo == null || bitmap == null) {
             StateMessage(s[K.PHOTO_LOST_TITLE], s[K.PHOTO_LOST_BODY])
-            if (app.platformUi.canTakePhoto) PrimaryButton(s[K.PHOTO_TAKE], { retake() }, Modifier.fillMaxWidth(), icon = Icons.Filled.CameraAlt)
+            if (app.platformUi.canTakePhoto) PrimaryButton(s[K.PHOTO_TAKE], { retake() }, Modifier.fillMaxWidth(), icon = PolyIcons.CameraAlt)
             return@ScrollScreen
         }
         Text(s[K.PHOTO_CROP_HINT], style = MaterialTheme.typography.bodyMedium)
         CropArea(bitmap, crop, { crop = it }, s[K.PHOTO_CROP_AREA])
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            SecondaryButton(s[K.PHOTO_ROTATE], { edit(CropRect.FULL, 1) { PendingPhoto.bytes = it; photo = it } }, Modifier.weight(1f), enabled = !busy, icon = Icons.Filled.Rotate90DegreesCw)
-            SecondaryButton(s[K.PHOTO_WHOLE], { crop = CropRect.FULL }, Modifier.weight(1f), enabled = !crop.isFull, icon = Icons.Filled.Crop)
+            SecondaryButton(s[K.PHOTO_ROTATE], { edit(CropRect.FULL, 1) { PendingPhoto.bytes = it; photo = it } }, Modifier.weight(1f), enabled = !busy, icon = PolyIcons.Rotate90DegreesCw)
+            SecondaryButton(s[K.PHOTO_WHOLE], { crop = CropRect.FULL }, Modifier.weight(1f), enabled = !crop.isFull, icon = PolyIcons.Crop)
         }
-        if (app.platformUi.canTakePhoto) SecondaryButton(s[K.PHOTO_RETAKE], { retake() }, Modifier.fillMaxWidth(), enabled = !busy, icon = Icons.Filled.CameraAlt)
+        if (app.platformUi.canTakePhoto) SecondaryButton(s[K.PHOTO_RETAKE], { retake() }, Modifier.fillMaxWidth(), enabled = !busy, icon = PolyIcons.CameraAlt)
         PrimaryButton(s[K.PHOTO_USE], { edit(crop, 0) { import(it) } }, Modifier.fillMaxWidth(), enabled = !busy && progress == null)
         progress?.let { f ->
             Text(s.f(K.MATERIAL_PROCESSING, (f * 100).toInt()))

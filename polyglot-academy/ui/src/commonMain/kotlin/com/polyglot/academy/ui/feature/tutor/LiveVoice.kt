@@ -1,5 +1,6 @@
 package com.polyglot.academy.ui.feature.tutor
 
+import com.polyglot.academy.ui.designsystem.PolyIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -8,12 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CallEnd
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.MicOff
-import androidx.compose.material.icons.filled.Phone
-import androidx.compose.material.icons.filled.FrontHand
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -104,15 +99,15 @@ fun LiveVoiceScreen(tutorId: String, topic: String?) {
                             if (app.services.platform.audioCapture.availability() == com.polyglot.academy.core.speech.SpeechAvailability.PERMISSION_REQUIRED) app.platformUi.requestMicrophonePermission()
                             controller.start()
                         }
-                    }, Modifier.fillMaxWidth(), icon = Icons.Filled.Phone)
+                    }, Modifier.fillMaxWidth(), icon = PolyIcons.Phone)
                 RealtimeStatus.CONNECTING -> PrimaryButton(s[K.LIVE_CONNECTING], {}, Modifier.fillMaxWidth(), loading = true)
                 RealtimeStatus.LIVE -> {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         SecondaryButton(if (st.muted) s[K.LIVE_UNMUTE] else s[K.LIVE_MUTE], { controller.setMuted(!st.muted) }, Modifier.weight(1f),
-                            icon = if (st.muted) Icons.Filled.Mic else Icons.Filled.MicOff)
-                        SecondaryButton(s[K.LIVE_INTERRUPT], { controller.interrupt() }, Modifier.weight(1f), enabled = st.tutorSpeaking, icon = Icons.Filled.FrontHand)
+                            icon = if (st.muted) PolyIcons.Mic else PolyIcons.MicOff)
+                        SecondaryButton(s[K.LIVE_INTERRUPT], { controller.interrupt() }, Modifier.weight(1f), enabled = st.tutorSpeaking, icon = PolyIcons.FrontHand)
                     }
-                    PrimaryButton(s[K.LIVE_END], { controller.end() }, Modifier.fillMaxWidth(), icon = Icons.Filled.CallEnd)
+                    PrimaryButton(s[K.LIVE_END], { controller.end() }, Modifier.fillMaxWidth(), icon = PolyIcons.CallEnd)
                 }
             }
             if (st.status == RealtimeStatus.IDLE) Text(s[K.LIVE_HEADPHONES], style = MaterialTheme.typography.bodySmall, color = c.textMuted)

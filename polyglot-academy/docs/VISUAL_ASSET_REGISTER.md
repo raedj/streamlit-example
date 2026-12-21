@@ -15,7 +15,8 @@ images). Source: `ui/.../designsystem/Illustrations.kt` unless noted.
 | PLAN / ANALYTICS_EMPTY / RELAX | Plan grid, faded bars, concentric circles | Vector | ″ | ″ | Original |
 | `AchievementBadge` | Medal with glyph | Vector | Achievement name | Accent / disabled | Original |
 | Launcher icon `res/drawable/ic_launcher.xml` | App icon (two speech bubbles) | Vector drawable | n/a | Fixed brand colours | Original |
-| Material Icons (filled/auto-mirrored) | Action icons | Vector | Content descriptions on meaningful icons | Tinted by theme | Apache-2.0 (Google), via Compose |
+| Learning icons (8, `PolyIcons.kt`) | Reviews, tones, stroke writing, AI, mistakes, speaking path, rest day, languages | Vector | Same as Material Icons | Tinted by theme | Original, drawn in code for this app |
+| Material Icons (exact copies of those in use, `PolyIcons.kt`) | Action icons | Vector | Content descriptions on meaningful icons | Tinted by theme | Apache-2.0 (Google), copied from version 1.7.3 |
 | Stroke-order animation (`StrokeOrderPlayer`, `drawStrokeOrder`) | Chinese stroke order on word pages and in writing practice | Vector, drawn in code from stroke medians | Content description with character and stroke count; no animation with reduced motion | Theme colours | Code original; data from Make Me a Hanzi, Arphic Public License (content/hanzi) |
 | Font `res/font/noto_nastaliq_urdu.ttf` | Urdu learning content in Nastaliq (Android) | Variable font | Text stays selectable/readable by screen readers | Theme text colours | SIL OFL 1.1, Noto Project (see CONTENT_SOURCES.md) |
 

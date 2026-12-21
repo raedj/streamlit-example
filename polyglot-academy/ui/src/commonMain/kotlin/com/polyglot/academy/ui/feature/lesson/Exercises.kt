@@ -1,5 +1,6 @@
 package com.polyglot.academy.ui.feature.lesson
 
+import com.polyglot.academy.ui.designsystem.PolyIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -15,8 +16,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -641,7 +640,7 @@ private fun GrammarNoteView(e: Exercise.GrammarNote, ctx: ExerciseContext, answe
 @Composable
 fun ExplanationRow(text: String) {
     Row(verticalAlignment = Alignment.Top, modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = text }) {
-        Icon(Icons.Filled.Lightbulb, null, tint = PolyglotTheme.colors.accent)
+        Icon(PolyIcons.Lightbulb, null, tint = PolyglotTheme.colors.accent)
         Spacer(Modifier.width(8.dp))
         Text(text, style = MaterialTheme.typography.bodyMedium)
     }
