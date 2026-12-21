@@ -28,4 +28,15 @@ class ErrorReportTest {
         assertEquals("Polyglot Academy · Gemini: $msg", ErrorReport.forClipboard("Gemini", null, msg))
         assertEquals("لم ينجح الاختبار: رُفض المفتاح", ErrorReport.redact("لم ينجح الاختبار: رُفض المفتاح"))
     }
+
+    /** UX-15: what Help copies names the versions and languages; a key inside the crash journal is removed. */
+    @Test
+    fun theSupportReportHasNoKeys() {
+        val text = ErrorReport.forSupport("1.2", "Android 15", "ARABIC", "ENGLISH", "IllegalStateException: key=$google Bearer $router")
+        assertTrue(text.startsWith("Polyglot Academy 1.2 · Android 15"))
+        assertTrue("IllegalStateException" in text)
+        assertFalse(google in text)
+        assertFalse(router in text)
+        assertFalse("\n\n" in ErrorReport.forSupport("1.2", "Android 15", "ARABIC", "ENGLISH", null))
+    }
 }

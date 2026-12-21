@@ -28,6 +28,8 @@ interface PlatformUi {
     suspend fun pickFile(): PickedFile?
     suspend fun requestMicrophonePermission(): Boolean
     suspend fun requestNotificationPermission(): Boolean
+    /** Whether notifications can be shown now. Never asks the learner anything. */
+    fun notificationsAllowed(): Boolean = true
     /** Saves an export and returns a human-readable location, or null if the user cancelled. */
     suspend fun saveExport(fileName: String, content: String): String?
     fun openAppSettings()

@@ -57,6 +57,9 @@ import com.polyglot.academy.ui.designsystem.PolyCard
 import com.polyglot.academy.ui.designsystem.PolyglotTheme
 import com.polyglot.academy.ui.designsystem.PrimaryButton
 import com.polyglot.academy.ui.designsystem.QuietButton
+import com.polyglot.academy.core.content.ContentReview
+import com.polyglot.academy.ui.designsystem.ExpandableSection
+import androidx.compose.foundation.selection.selectableGroup
 import com.polyglot.academy.ui.designsystem.SecondaryButton
 import com.polyglot.academy.ui.designsystem.SwitchRow
 import com.polyglot.academy.ui.designsystem.TutorAvatar
@@ -66,7 +69,7 @@ import com.polyglot.academy.ui.i18n.LocalStrings
 import com.polyglot.academy.ui.navigation.Route
 import kotlinx.coroutines.launch
 
-private enum class Step { WELCOME, INTERFACE, NATIVE, LEARN, VARIANT, LEVEL, GOALS, TIME, STYLE, VOICE, PRIVACY, REMINDER, PLAN }
+private enum class Step { WELCOME, NATIVE, LEARN, VARIANT, LEVEL, GOALS, TIME, STYLE, VOICE, PRIVACY, REMINDER, PLAN }
 
 /** First-run setup. Every choice is saved only at the end, and can be changed later in Settings. */
 @Composable
@@ -94,7 +97,7 @@ fun OnboardingFlow() {
     val edition = app.services.edition
     // The trial build keeps Arabic as the native language, each language's default variant, and the default
     // goals, style, voice and reminder choices; all of them can still be changed in Settings.
-    val trialSteps = setOf(Step.WELCOME, Step.INTERFACE, Step.LEARN, Step.LEVEL, Step.TIME, Step.PRIVACY, Step.PLAN)
+    val trialSteps = setOf(Step.WELCOME, Step.LEARN, Step.LEVEL, Step.TIME, Step.PRIVACY, Step.PLAN)
     val steps = Step.entries.filter {
         (it != Step.VARIANT || Languages.of(learnLang).variants.size > 1) && (!edition.shortOnboarding || it in trialSteps)
     }
@@ -110,16 +113,15 @@ fun OnboardingFlow() {
             val services = app.services
             val enrollment = if (takeTest) null else LanguageEnrollment(learnLang, variant, selfLevel, levelFromAssessment = false)
             val tutor = TutorRoster.defaultFor(learnLang, if (takeTest) CefrLevel.A1 else selfLevel)
+            // Asked before saving: a refused permission leaves the reminder off, not "on" and silent (NEW-08).
+            val remind = reminder && app.platformUi.requestNotificationPermission()
             services.store.updateSettings { st ->
                 st.copy(
                     privacy = st.privacy.copy(cloudAiEnabled = allowCloud, consentVersionAccepted = if (allowCloud) PrivacyConsent.CURRENT_VERSION else st.privacy.consentVersionAccepted),
-                    reminders = st.reminders.copy(enabled = reminder, hour = reminderHour, minute = 0),
+                    reminders = st.reminders.copy(enabled = remind, hour = reminderHour, minute = 0),
                 )
             }
-            if (reminder) {
-                val granted = app.platformUi.requestNotificationPermission()
-                services.platform.scheduleReminder(granted, reminderHour, 0, setOf(1, 2, 3, 4, 5, 6, 7))
-            }
+            if (remind) services.platform.scheduleReminder(true, reminderHour, 0, setOf(1, 2, 3, 4, 5, 6, 7))
             if (takeTest) app.nav.push(Route.Assessment(learnLang, fromOnboarding = true))
             services.store.updateProfile { p ->
                 p.copy(
@@ -149,14 +151,6 @@ fun OnboardingFlow() {
             ) {
                 when (step) {
                     Step.WELCOME -> Welcome()
-                    Step.INTERFACE -> {
-                        Header(s[K.ONB_INTERFACE_TITLE], s[K.ONB_INTERFACE_BODY])
-                        Languages.interfaceLanguages.forEach { lp ->
-                            ChoiceCard(lp.nativeName, s.language == lp.code, onClick = {
-                                scope.launch { app.services.store.updateProfile { it.copy(interfaceLanguage = lp.code) } }
-                            }, subtitle = lp.displayName(s.language).takeIf { it != lp.nativeName })
-                        }
-                    }
                     Step.NATIVE -> {
                         Header(s[K.ONB_NATIVE_TITLE], s[K.ONB_NATIVE_BODY])
                         Languages.all.forEach { lp ->
@@ -253,7 +247,11 @@ fun OnboardingFlow() {
                             }
                         }
                         Banner(BannerKind.INFO, s[K.ONB_PLAN_FIRST_GOAL])
-                        Banner(BannerKind.INFO, s[K.COURSE_PROMISE])
+                        // That the course is AI-written and unchecked stays in the title; the rest is one tap away (REC-030).
+                        PolyCard(contentPadding = 12.dp) {
+                            ExpandableSection(s[if (ContentReview.isPreview(learnLang) || ContentReview.isUnreviewed(learnLang)) K.LEARN_NOTICE_TITLE else K.LEARN_NOTICE_TITLE_CHECKED],
+                                s[K.STATE_OPEN], s[K.STATE_CLOSED]) { Text(s[K.COURSE_PROMISE], style = MaterialTheme.typography.bodyMedium) }
+                        }
                         AppTextField(name, { name = it.take(40) }, s[K.ONB_NAME_LABEL])
                     }
                 }
@@ -286,18 +284,14 @@ private fun Welcome() {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             listOf(K.ONB_WELCOME_POINT_1, K.ONB_WELCOME_POINT_2, K.ONB_WELCOME_POINT_3).forEach { Bullet(s[it]) }
         }
-        // Interface language can be switched right here too.
+        // The interface language is chosen here, once (UX-09); the cards announce which one is selected.
         val app = LocalApp.current
         val scope = rememberCoroutineScope()
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Languages.interfaceLanguages.forEach { lp ->
-                // The chosen language gets a tick and the selected state, not only a colour (UX-18).
-                val chosen = s.language == lp.code
-                Row(Modifier.semantics { selected = chosen }, verticalAlignment = Alignment.CenterVertically) {
-                    if (chosen) Icon(Icons.Filled.CheckCircle, null, tint = c.primary, modifier = Modifier.size(18.dp))
-                    QuietButton(lp.nativeName, { scope.launch { app.services.store.updateProfile { it.copy(interfaceLanguage = lp.code) } } },
-                        color = if (chosen) c.primary else c.textSecondary)
-                }
+                ChoiceCard(lp.nativeName, s.language == lp.code, {
+                    scope.launch { app.services.store.updateProfile { it.copy(interfaceLanguage = lp.code) } }
+                }, Modifier.weight(1f))
             }
         }
     }

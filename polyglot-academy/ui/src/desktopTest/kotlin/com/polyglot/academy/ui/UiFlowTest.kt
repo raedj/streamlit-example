@@ -25,6 +25,10 @@ import com.polyglot.academy.core.model.LanguageCode
 import com.polyglot.academy.core.model.ThemeMode
 import com.polyglot.academy.ui.navigation.Route
 import com.polyglot.academy.ui.navigation.SettingsSection
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import com.polyglot.academy.ui.navigation.Tab
 import com.polyglot.academy.core.util.toLocalDate
 import kotlinx.coroutines.flow.first
@@ -48,10 +52,9 @@ class UiFlowTest {
         runBlocking { app.store.updateSettings { it.copy(accessibility = it.accessibility.copy(reducedMotion = true)) } }
         setContent { AppUnderTest(app) }
         waitForText("لنبدأ")
-        onNodeWithText("لنبدأ").performClick()
-        waitForText("اختر لغة التطبيق")
-        onNodeWithText("English").performClick()
-        waitForText("Choose the app language")
+        // The language is chosen on the welcome screen itself (UX-09).
+        onNodeWithText("English").performScrollTo().performClick()
+        waitForText("Get started")
         assertEquals(LanguageCode.ENGLISH, runBlocking { app.store.currentProfile() }.interfaceLanguage)
     }
 
@@ -64,8 +67,6 @@ class UiFlowTest {
         setContent { AppUnderTest(app) }
         waitForText("Get started")
         onNodeWithText("Get started").performClick()
-        waitForText("Choose the app language")
-        onNodeWithText("Continue").performClick() // interface: English
         waitForText("What is your native language?")
         onNodeWithText("Continue").performClick() // native: Arabic
         waitForText("Which language do you want to learn?")
@@ -114,8 +115,7 @@ class UiFlowTest {
         setContent { AppUnderTest(app) }
         waitForText("Short lessons, real conversations and smart reviews for learning English, Mandarin or Malay.")
         onNodeWithText("Get started").performClick()
-        waitForText("Step 1 of 6")
-        onNodeWithText("Continue").performClick() // interface: English
+        waitForText("Step 1 of 5") // the interface language was chosen on the welcome screen (UX-09)
         waitForText("Which language do you want to learn?")
         onNodeWithText("English").assertExists()
         onNodeWithText("Malay").assertExists()
@@ -132,9 +132,12 @@ class UiFlowTest {
         waitForText("Your privacy and AI")
         onNodeWithText("Continue").performClick()
         waitForText("Your plan")
-        onNodeWithText("Step 6 of 6").assertExists()
+        onNodeWithText("Step 5 of 5").assertExists()
         onNodeWithText("Your first goal: one short lesson today. A longer estimate is under Learn.").assertExists()
-        onNodeWithText("What to expect", substring = true).assertExists()
+        // The disclosure (REC-030) is in the title, and the whole of it is one tap away.
+        assertTrue(onAllNodesWithText("What to expect: this course", substring = true).fetchSemanticsNodes().isEmpty())
+        onNodeWithText("Written by AI, not checked by a native speaker", substring = true).performScrollTo().performClick()
+        waitForText("What to expect: this course", substring = true)
         onNodeWithText("Start learning").performClick()
         waitUntil(timeoutMillis = 10_000) { runBlocking { app.store.currentProfile().onboardingCompleted } }
         val p = runBlocking { app.store.currentProfile() }
@@ -303,13 +306,83 @@ class UiFlowTest {
         waitForText("Understood", substring = true)
     }
 
+    /** UX-09: a screen reader hears which interface language is chosen. */
+    @Test fun theWelcomeScreenSaysWhichLanguageIsSelected() = runDesktopComposeUiTest(720, 1600) {
+        val app = TestApp()
+        runBlocking { app.store.updateProfile { it.copy(interfaceLanguage = LanguageCode.ENGLISH) } }
+        setContent { AppUnderTest(app) }
+        waitForText("Get started")
+        onNodeWithText("English").assertIsSelected()
+        onNodeWithText("العربية").assertIsNotSelected()
+        onNodeWithText("العربية").performScrollTo().performClick()
+        waitForText("لنبدأ")
+        onNodeWithText("العربية").assertIsSelected()
+    }
+
+    private class NotificationUi(var grant: Boolean) : com.polyglot.academy.ui.app.PlatformUi by com.polyglot.academy.ui.app.NoopPlatformUi {
+        var asked = 0; var settingsOpened = 0
+        override suspend fun requestNotificationPermission(): Boolean { asked++; return grant }
+        override fun openAppSettings() { settingsOpened++ }
+    }
+
+    /** UX-15: only turning the reminder on asks for the permission; a new day or time does not. */
+    @Test fun changingTheReminderNeverAsksForPermissionAgain() = runDesktopComposeUiTest(720, 1600) {
+        val app = TestApp(); app.profile(); val ui = NotificationUi(grant = true)
+        setContent { AppUnderTest(app, listOf(Route.TabRoot(Tab.ME), Route.SettingsPage(SettingsSection.REMINDERS)), ui) }
+        waitForText("Daily reminder")
+        onNodeWithText("Daily reminder").performClick()
+        waitForText("Days")
+        assertEquals(1, ui.asked)
+        onNodeWithText("Mon").performScrollTo().performClick()
+        waitUntil(timeoutMillis = 5_000) { runBlocking { app.store.currentSettings() }.reminders.days.size == 6 }
+        assertEquals(1, ui.asked, "a day asks for nothing")
+        onNodeWithText("Time").performScrollTo().performClick()
+        waitForText("Save")
+        onNodeWithText("19").performTextReplacement("08")
+        onNodeWithText("Save").performClick()
+        waitUntil(timeoutMillis = 5_000) { runBlocking { app.store.currentSettings() }.reminders.hour == 8 }
+        assertEquals(1, ui.asked, "a time asks for nothing")
+    }
+
+    /** NEW-08: a refused permission leaves the reminder off, says why, and offers the phone's settings; trying again works. */
+    @Test fun aRefusedReminderStaysOffAndCanBeTurnedOnLater() = runDesktopComposeUiTest(720, 1600) {
+        val app = TestApp(); app.profile(); val ui = NotificationUi(grant = false)
+        setContent { AppUnderTest(app, listOf(Route.TabRoot(Tab.ME), Route.SettingsPage(SettingsSection.REMINDERS)), ui) }
+        waitForText("Daily reminder")
+        onNodeWithText("Daily reminder").performClick()
+        waitForText("Check that notifications are allowed", substring = true)
+        assertTrue(!runBlocking { app.store.currentSettings() }.reminders.enabled, "a reminder that cannot be shown is not on")
+        onNodeWithText("Open the phone's settings").performClick()
+        assertEquals(1, ui.settingsOpened)
+        ui.grant = true
+        onNodeWithText("Daily reminder").performClick()
+        waitUntil(timeoutMillis = 5_000) { runBlocking { app.store.currentSettings() }.reminders.enabled }
+        waitForText("Days")
+        assertTrue(onAllNodesWithText("Check that notifications are allowed", substring = true).fetchSemanticsNodes().isEmpty())
+    }
+
+    /** UX-15: help can be searched, and its report is copied, not sent. */
+    @Test fun helpIsSearchedAndCopiesAReport() = runDesktopComposeUiTest(720, 1600) {
+        val app = TestApp(); app.profile()
+        setContent { AppUnderTest(app, listOf(Route.TabRoot(Tab.ME), Route.SettingsPage(SettingsSection.HELP))) }
+        waitForText("The microphone doesn't work.")
+        onNode(hasSetTextAction()).performTextInput("sleep")
+        waitForText("Can I learn while I sleep?")
+        assertTrue(onAllNodesWithText("The microphone doesn't work.").fetchSemanticsNodes().isEmpty())
+        onNodeWithText("Copy the details").performScrollTo().performClick()
+        waitForText("Copied. Paste it into your message", substring = true)
+    }
+
     @Test fun settingsKeepKeysAndModelsUnderAdvanced() = runDesktopComposeUiTest(800, 1700) {
         val app = TestApp(); app.profile()
         setContent { AppUnderTest(app, listOf(Route.TabRoot(Tab.ME), Route.Settings)) }
         waitForText("Advanced")
         assertTrue(onAllNodesWithText("AI providers").fetchSemanticsNodes().isEmpty())
+        fun state() = onNodeWithText("Advanced").fetchSemanticsNode().config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.StateDescription)
+        assertEquals("Closed", state())
         onNodeWithText("Advanced").performClick()
         waitForText("AI providers")
+        assertEquals("Open", state())
         onNodeWithText("Voice services").assertExists()
         onNodeWithText("On-device models").assertExists()
     }

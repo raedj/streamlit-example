@@ -65,6 +65,8 @@ class MainActivity : ComponentActivity(), PlatformUi {
     override suspend fun requestMicrophonePermission() = request(Manifest.permission.RECORD_AUDIO)
     override suspend fun requestNotificationPermission() = if (Build.VERSION.SDK_INT >= 33) request(Manifest.permission.POST_NOTIFICATIONS) else true
 
+    override fun notificationsAllowed() = androidx.core.app.NotificationManagerCompat.from(this).areNotificationsEnabled()
+
     override val canPickFiles = true
     override suspend fun pickFile(): PickedFile? {
         val d = CompletableDeferred<Uri?>().also { pickResult = it }

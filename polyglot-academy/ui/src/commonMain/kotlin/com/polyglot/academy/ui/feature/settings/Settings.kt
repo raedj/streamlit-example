@@ -92,6 +92,12 @@ import com.polyglot.academy.ui.i18n.LocalStrings
 import com.polyglot.academy.ui.navigation.Route
 import com.polyglot.academy.ui.navigation.SettingsSection
 import kotlinx.coroutines.launch
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.stateDescription
 import com.polyglot.academy.core.repo.RestoreException
 
 @Composable
@@ -138,7 +144,9 @@ fun SettingsScreen() {
                 Divider()
                 // Keys and models are for those who want them; most learners never need to see them.
                 var advanced by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-                SettingsRow(s[K.SET_ADVANCED], subtitle = s[K.SET_ADVANCED_SUB], icon = Icons.Filled.Memory, onClick = { advanced = !advanced })
+                SettingsRow(s[K.SET_ADVANCED], subtitle = s[K.SET_ADVANCED_SUB], icon = Icons.Filled.Memory, onClick = { advanced = !advanced },
+                    modifier = Modifier.semantics { stateDescription = s[if (advanced) K.STATE_OPEN else K.STATE_CLOSED] },
+                    trailing = { Icon(if (advanced) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, null, tint = PolyglotTheme.colors.iconTint) })
                 if (advanced) {
                     SettingsRow(s[K.SET_AI_PROVIDERS], subtitle = s[K.SET_AI_PROVIDERS_SUB], icon = Icons.Filled.SmartToy, onClick = { go(SettingsSection.PROVIDERS) })
                     SettingsRow(s[K.SET_VOICE], subtitle = s[K.SET_VOICE_SUB], icon = Icons.Filled.RecordVoiceOver, onClick = { go(SettingsSection.VOICE) })
@@ -730,20 +738,34 @@ private fun RemindersPage() {
     val app = LocalApp.current
     val s = LocalStrings.current
     val scope = rememberCoroutineScope()
-    val toast = rememberToast()
     val r = app.settings.reminders
-    fun apply(next: com.polyglot.academy.core.model.ReminderSettings) = scope.launch {
+    // Read again when the window gets the focus back, for instance after the phone's settings (NEW-08).
+    val focused = androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused
+    val allowed = remember(focused, r.enabled) { app.platformUi.notificationsAllowed() }
+    var refused by remember { mutableStateOf(false) }
+    suspend fun save(next: com.polyglot.academy.core.model.ReminderSettings) {
         app.services.store.updateSettings { it.copy(reminders = next) }
-        val granted = if (next.enabled) app.platformUi.requestNotificationPermission() else true
-        val ok = app.services.platform.scheduleReminder(next.enabled && granted, next.hour, next.minute, next.days)
-        toast(if (ok && granted) s[K.SET_REMINDER_SAVED] else s[K.SET_REMINDER_FAILED])
+        app.services.platform.scheduleReminder(next.enabled, next.hour, next.minute, next.days)
     }
-    PolyCard(contentPadding = 0.dp) { SwitchRow(s[K.SET_REMINDER_ENABLE], r.enabled, { v -> apply(r.copy(enabled = v)) }) }
+    // Only turning the reminder on asks for the permission; a new time or day never does (UX-15).
+    fun turn(on: Boolean) = scope.launch {
+        val ok = !on || app.platformUi.requestNotificationPermission()
+        refused = !ok
+        save(r.copy(enabled = on && ok))
+    }
+    LaunchedEffect(focused, allowed) { if (r.enabled && allowed) app.services.platform.scheduleReminder(true, r.hour, r.minute, r.days) }
+    PolyCard(contentPadding = 0.dp) { SwitchRow(s[K.SET_REMINDER_ENABLE], r.enabled, { v -> turn(v) }) }
+    // After a second refusal Android shows no dialog at all, so the way on is the phone's settings.
+    if ((refused && !r.enabled) || (r.enabled && !allowed)) {
+        Banner(BannerKind.WARNING, s[K.SET_REMINDER_FAILED])
+        SecondaryButton(s[K.OPEN_PHONE_SETTINGS], { app.platformUi.openAppSettings() }, Modifier.fillMaxWidth())
+    }
     if (r.enabled) {
-        SectionHeader(s[K.SET_REMINDER_TIME])
-        ChipGroup((6..22).toList(), setOf(r.hour), { "${it.toString().padStart(2, '0')}:00" }, { h -> apply(r.copy(hour = h, minute = 0)) })
+        PolyCard(contentPadding = 0.dp) {
+            com.polyglot.academy.ui.designsystem.TimePickerRow(s[K.SET_REMINDER_TIME], r.hour, r.minute, s[K.SAVE], s[K.CANCEL]) { h, m -> scope.launch { save(r.copy(hour = h, minute = m)) } }
+        }
         SectionHeader(s[K.SET_REMINDER_DAYS])
-        ChipGroup((1..7).toList(), r.days, { Labels.day(s, it) }, { d -> apply(r.copy(days = if (d in r.days) r.days - d else r.days + d)) })
+        ChipGroup((1..7).toList(), r.days, { Labels.day(s, it) }, { d -> scope.launch { save(r.copy(days = if (d in r.days) r.days - d else r.days + d)) } })
         val pad = { h: Int -> "${h.toString().padStart(2, '0')}:00" }
         Text(s.f(K.SET_QUIET_HOURS, pad(r.quietHoursStart), pad(r.quietHoursEnd)), style = MaterialTheme.typography.bodySmall, color = PolyglotTheme.colors.textSecondary)
         if (r.hour >= r.quietHoursStart || r.hour < r.quietHoursEnd) Banner(BannerKind.INFO, s[K.SET_REMINDER_QUIET_CONFLICT])
@@ -881,12 +903,36 @@ private fun PermissionsPage() {
 
 @Composable
 private fun HelpPage() {
+    val app = LocalApp.current
     val s = LocalStrings.current
-    (1..6).forEach { i ->
-        PolyCard {
-            Text(s[K.valueOf("HELP_Q$i")], style = MaterialTheme.typography.titleSmall)
-            Text(s[K.valueOf("HELP_A$i")], style = MaterialTheme.typography.bodyMedium, color = PolyglotTheme.colors.textSecondary)
+    var query by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    AppTextField(query, { query = it }, s[K.SEARCH])
+    val found = (1..6).map { s[K.valueOf("HELP_Q$it")] to s[K.valueOf("HELP_A$it")] }
+        .filter { (q, a) -> q.contains(query.trim(), ignoreCase = true) || a.contains(query.trim(), ignoreCase = true) }
+    if (found.isEmpty()) Text(s.f(K.SEARCH_EMPTY, query.trim()), color = PolyglotTheme.colors.textSecondary)
+    found.forEach { (q, a) ->
+        PolyCard(contentPadding = 12.dp) {
+            com.polyglot.academy.ui.designsystem.ExpandableSection(q, s[K.STATE_OPEN], s[K.STATE_CLOSED]) {
+                Text(a, style = MaterialTheme.typography.bodyMedium, color = PolyglotTheme.colors.textSecondary)
+            }
         }
+    }
+    // The report is only copied: the learner sees what is in it and decides where to paste it.
+    @Suppress("DEPRECATION") val clipboard = LocalClipboardManager.current
+    val scope = rememberCoroutineScope()
+    var copied by remember { mutableStateOf(false) }
+    SectionHeader(s[K.HELP_REPORT])
+    PolyCard {
+        Text(s[K.HELP_REPORT_BODY], style = MaterialTheme.typography.bodyMedium, color = PolyglotTheme.colors.textSecondary)
+        SecondaryButton(s[K.HELP_REPORT_COPY], {
+            scope.launch {
+                val journal = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { app.services.platform.crashJournal() }
+                clipboard.setText(AnnotatedString(ErrorReport.forSupport(app.platformUi.appVersion, app.services.platform.platformName,
+                    app.profile.interfaceLanguage.name, app.profile.activeLearningLanguage.name, journal)))
+                copied = true
+            }
+        }, Modifier.fillMaxWidth())
+        if (copied) Text(s[K.HELP_REPORT_COPIED], Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodyMedium)
     }
 }
 

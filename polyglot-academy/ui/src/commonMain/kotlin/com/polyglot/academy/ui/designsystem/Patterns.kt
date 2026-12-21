@@ -232,6 +232,26 @@ fun ListRow(title: String, icon: androidx.compose.ui.graphics.vector.ImageVector
     }
 }
 
+/** A time of day in one row; tapping it opens a small dialog with an hour and a minute field. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+fun TimePickerRow(title: String, hour: Int, minute: Int, saveLabel: String, cancelLabel: String, onPick: (hour: Int, minute: Int) -> Unit) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    SettingsRow(title, onClick = { open = true }, trailing = {
+        Text("${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}", style = MaterialTheme.typography.titleMedium, color = PolyglotTheme.colors.primary)
+    })
+    if (open) {
+        val state = androidx.compose.material3.rememberTimePickerState(hour, minute, is24Hour = true)
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { open = false }, containerColor = PolyglotTheme.colors.surface,
+            title = { Text(title) },
+            text = { androidx.compose.material3.TimeInput(state) },
+            confirmButton = { QuietButton(saveLabel, { open = false; onPick(state.hour, state.minute) }) },
+            dismissButton = { QuietButton(cancelLabel, { open = false }) },
+        )
+    }
+}
+
 /** What a screen shows instead of its content. */
 sealed interface ViewState {
     data class Loading(val label: String) : ViewState
