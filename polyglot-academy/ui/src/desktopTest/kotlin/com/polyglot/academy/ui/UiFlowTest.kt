@@ -168,6 +168,56 @@ class UiFlowTest {
         assertEquals(1, onAllNodes(hasText("min today", substring = true)).fetchSemanticsNodes().size)
     }
 
+    /** UX-02: on a 360×800 dp phone (the frame draws 2 px per dp) home is at most two screens long, and the quests' details wait in a sheet. */
+    @Test fun homeIsAtMostTwoScreensLongOnAPhone() = runDesktopComposeUiTest(720, 1600) {
+        val app = TestApp(); app.profile(); app.seedActivity()
+        setContent { AppUnderTest(app) }
+        waitForText("Daily goal", timeout = 30_000)
+        waitForText("This week")
+        val range = androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange
+        val page = onAllNodes(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(range)).fetchSemanticsNodes().maxBy { it.size.height }
+        val hidden = page.config[range].maxValue()
+        assertTrue(hidden <= page.size.height, "home is ${page.size.height + hidden} tall in a ${page.size.height} window")
+        assertTrue(onAllNodesWithText("XP to the next rank", substring = true).fetchSemanticsNodes().isEmpty(), "points stay off the home screen")
+        onNodeWithText("Daily quests").performScrollTo().performClick()
+        waitForText("XP to the next rank", substring = true)
+    }
+
+    /** UX-10: progress and settings are in view without scrolling, and adding a language is confirmed first. */
+    @Test fun myAccountShowsProgressAndSettingsAndConfirmsANewLanguage() = runDesktopComposeUiTest(720, 1600) {
+        val app = TestApp(); app.profile(); app.seedActivity()
+        setContent { AppUnderTest(app, listOf(Route.TabRoot(Tab.ME))) }
+        waitForText("Lessons done")
+        listOf(onNodeWithText("Lessons done").getUnclippedBoundsInRoot(), onNodeWithContentDescription("Settings").getUnclippedBoundsInRoot()).forEach {
+            assertTrue(it.bottom <= androidx.compose.ui.unit.Dp(720f), "$it is under the tab bar")
+        }
+        onNodeWithText("Switch language").performClick()
+        waitForText("Add a language")
+        onNodeWithText("Malay").performScrollTo().performClick()
+        waitForText("Add Malay?")
+        assertEquals(LanguageCode.ENGLISH, runBlocking { app.store.currentProfile() }.activeLearningLanguage, "nothing changes before the answer")
+        onNodeWithText("Cancel").performClick()
+        onNodeWithText("Malay").performClick()
+        waitForText("Add Malay?")
+        onAllNodesWithText("Add a language").fetchSemanticsNodes().last().let { n -> onNode(androidx.compose.ui.test.SemanticsMatcher("confirm") { it.id == n.id }).performClick() }
+        waitUntil(timeoutMillis = 10_000) { runBlocking { app.store.currentProfile() }.activeLearningLanguage == LanguageCode.MALAY }
+        assertEquals(setOf(LanguageCode.ENGLISH, LanguageCode.MALAY), runBlocking { app.store.currentProfile() }.learningLanguages.map { it.language }.toSet())
+    }
+
+    /** UX-10: at text size 1.3 the level on My account stays on one line; the button moves under it. */
+    @Test fun theLevelOnMyAccountStaysOnOneLineWithLargerText() = runDesktopComposeUiTest(360, 800) {
+        val app = TestApp(); app.profile(); app.seedActivity()
+        setContent {
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(1f, 1.3f)) {
+                com.polyglot.academy.ui.app.PolyglotApp(app.services, com.polyglot.academy.ui.app.NoopPlatformUi, listOf(Route.TabRoot(Tab.ME)))
+            }
+        }
+        waitForText("Lessons done")
+        val layout = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+        onNodeWithText("Beginner", substring = true, useUnmergedTree = true).fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action!!(layout)
+        assertEquals(1, layout.first().lineCount)
+    }
+
     @Test fun tutorsWithoutAiOfferScenesInsteadOfAnyTopic() = runDesktopComposeUiTest(800, 1700) {
         val app = TestApp(); app.profile()
         setContent { AppUnderTest(app, listOf(Route.TabRoot(Tab.TUTORS))) }
@@ -959,7 +1009,8 @@ class UiFlowTest {
         val app = TestApp(); app.profile(ui = LanguageCode.ARABIC)
         setContent { AppUnderTest(app) }
         waitForText("الرئيسية")
-        onNodeWithText("أكاديمية بوليغلوت").assertExists()
+        // UX-02: the bar greets the learner by name.
+        onNodeWithText("، Laila", substring = true).assertExists()
         // The tab bar appears before the home data is loaded; wait for it rather than racing it.
         waitForText("المقترح التالي")
     }

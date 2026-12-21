@@ -9,6 +9,8 @@ import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.Alignment
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -55,7 +57,8 @@ import kotlinx.coroutines.flow.first
 data class ProgressData(val summary: LearningSummary, val minutes28: List<com.polyglot.academy.core.analytics.DailyValue>, val assessments: List<AssessmentResult>, val hasData: Boolean, val wordChecks: List<AssessmentResult> = emptyList(),
     val retention: com.polyglot.academy.core.service.RetentionStatus? = null,
     val report: com.polyglot.academy.core.learning.ReportCard? = null,
-    val canDo: List<com.polyglot.academy.core.assessment.CanDoStatus> = emptyList())
+    val canDo: List<com.polyglot.academy.core.assessment.CanDoStatus> = emptyList(),
+    val achievements: List<com.polyglot.academy.core.model.Achievement> = emptyList())
 
 @Composable
 fun ProgressScreen() {
@@ -76,7 +79,8 @@ fun ProgressScreen() {
             sessions.isNotEmpty() || attempts.isNotEmpty(), results.filter { it.kind == com.polyglot.academy.core.model.AssessmentKind.PROGRESS_CHECK },
             app.services.retention.status(lang),
             com.polyglot.academy.core.learning.TopicReport.card(attempts, com.polyglot.academy.core.content.Curriculum.of(lang), now),
-            com.polyglot.academy.core.assessment.CanDo.status(com.polyglot.academy.core.content.Curriculum.of(lang), attempts, app.services.speaking.progress(lang)))
+            com.polyglot.academy.core.assessment.CanDo.status(com.polyglot.academy.core.content.Curriculum.of(lang), attempts, app.services.speaking.progress(lang)),
+            st.achievements.first().sortedByDescending { it.unlockedAtMillis }.take(3))
     }
     ScrollScreen(s[K.PROGRESS_TITLE]) {
         Text(Labels.language(s, lang), style = MaterialTheme.typography.bodyLarge, color = PolyglotTheme.colors.textSecondary)
@@ -94,6 +98,18 @@ fun ProgressScreen() {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 StatTile(sum.observedSpeakingTurns.toString(), s[K.TOTAL_SPEAKING], Icons.AutoMirrored.Filled.Chat, c.info, Modifier.weight(1f))
                 StatTile(s.plural(K.DAYS, sum.longestStreakDays), s[K.TOTAL_STREAK], Icons.Filled.LocalFireDepartment, c.accent, Modifier.weight(1f))
+            }
+
+            if (data.achievements.isNotEmpty()) {
+                SectionHeader(s[K.HOME_ACHIEVEMENTS])
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    data.achievements.forEach { a ->
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
+                            com.polyglot.academy.ui.designsystem.AchievementBadge("★", true, Labels.achievement(s, a.id))
+                            Text(Labels.achievement(s, a.id), style = MaterialTheme.typography.labelSmall, color = c.textSecondary, maxLines = 2)
+                        }
+                    }
+                }
             }
 
             data.report?.let { ReportCardView(it, data.retention) }

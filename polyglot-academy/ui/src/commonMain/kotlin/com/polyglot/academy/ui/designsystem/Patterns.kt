@@ -42,6 +42,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -213,6 +214,21 @@ fun StatusChip(kind: StatusKind, text: String, modifier: Modifier = Modifier) {
         StatusIcon(kind, null, size = 16.dp)
         Spacer(Modifier.width(PolyglotTheme.spacing.xs))
         Text(text, style = MaterialTheme.typography.labelMedium, color = c.textPrimary)
+    }
+}
+
+/** One line that opens a screen: an icon, its name and an arrow. Several share one card. */
+@Composable
+fun ListRow(title: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val c = PolyglotTheme.colors
+    Row(
+        modifier.fillMaxWidth().clip(RoundedCornerShape(PolyglotTheme.radii.md)).clickable(role = Role.Button, onClick = onClick).minTouchTarget(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, tint = c.iconTint)
+        Spacer(Modifier.width(PolyglotTheme.spacing.md))
+        Text(title, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, color = c.textPrimary)
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = c.iconTintMuted)
     }
 }
 
