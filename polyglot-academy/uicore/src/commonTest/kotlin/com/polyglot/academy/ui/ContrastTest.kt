@@ -25,13 +25,28 @@ class ContrastTest {
             "warning/warningContainer" to (p.warning to p.warningContainer), "info/infoContainer" to (p.info to p.infoContainer),
             "textPrimary/errorContainer" to (p.textPrimary to p.errorContainer), "textPrimary/successContainer" to (p.textPrimary to p.successContainer),
             "textPrimary/primaryContainer" to (p.textPrimary to p.primaryContainer), "error/card" to (p.error to p.card), "success/card" to (p.success to p.card),
+            // ART-09: the locked-badge text is text, so it needs the full 4.5:1.
             "onDisabled/disabled" to (p.onDisabled to p.disabled),
+            // ART-03 / UX-07: anything drawn on a filled semantic colour.
+            "onSuccess/success" to (p.onSuccess to p.success), "onWarning/warning" to (p.onWarning to p.warning),
+            "onError/error" to (p.onError to p.error), "onInfo/info" to (p.onInfo to p.info),
         )
         for ((n, pr) in pairs) {
             val r = Contrast.ratio(pr.first, pr.second)
-            val min = if (n == "onDisabled/disabled") 3.0 else 4.5
-            assertTrue(r >= min, "$name $n = $r (needs $min)")
+            assertTrue(r >= 4.5, "$name $n = $r (needs 4.5)")
         }
+        // Icons and graphics need 3:1 (WCAG 1.4.11): neutral icons, hub icons and chart series on every surface.
+        val graphics = listOf("iconTint" to p.iconTint, "iconTintMuted" to p.iconTintMuted, "secondary" to p.secondary,
+            "accent" to p.accent, "info" to p.info) + p.chartSeries.mapIndexed { i, s -> "chartSeries[$i]" to s }
+        for ((gn, g) in graphics) for ((sn, s) in surfaces) {
+            val r = Contrast.ratio(g, s)
+            assertTrue(r >= 3.0, "$name $gn on $sn = $r (needs 3.0)")
+        }
+        for ((sn, s) in listOf("background" to p.background, "surface" to p.surface)) {
+            val r = Contrast.ratio(p.borderStrong, s)
+            assertTrue(r >= 1.8, "$name borderStrong on $sn = $r (needs 1.8)")
+        }
+        assertTrue((p.scrim ushr 24) in 0x66..0xCC, "$name scrim should dim, not hide or vanish")
     }
 
     @Test fun formulaMatchesKnownValues() {

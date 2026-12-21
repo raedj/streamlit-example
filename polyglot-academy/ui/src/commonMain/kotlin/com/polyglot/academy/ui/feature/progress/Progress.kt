@@ -92,7 +92,7 @@ fun ProgressScreen() {
                 StatTile(sum.observedWordsReviewed.toString(), s[K.TOTAL_REVIEWS], Icons.Filled.Replay, c.secondary, Modifier.weight(1f))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                StatTile(sum.observedSpeakingTurns.toString(), s[K.TOTAL_SPEAKING], Icons.AutoMirrored.Filled.Chat, c.chartSeries[3], Modifier.weight(1f))
+                StatTile(sum.observedSpeakingTurns.toString(), s[K.TOTAL_SPEAKING], Icons.AutoMirrored.Filled.Chat, c.info, Modifier.weight(1f))
                 StatTile(s.plural(K.DAYS, sum.longestStreakDays), s[K.TOTAL_STREAK], Icons.Filled.LocalFireDepartment, c.accent, Modifier.weight(1f))
             }
 

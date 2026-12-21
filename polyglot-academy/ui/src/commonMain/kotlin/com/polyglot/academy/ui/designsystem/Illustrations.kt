@@ -236,9 +236,10 @@ fun HeroIllustration(kind: HeroKind, description: String, modifier: Modifier = M
         when (kind) {
             HeroKind.WELCOME -> {
                 // The languages being taught (English, Mandarin, Malay "Hai") and the learner's Arabic (ART-05).
-                val bubbles = listOf(Triple("Aa", c.primary, Offset(0.3f, 0.36f)), Triple("ع", c.secondary, Offset(0.68f, 0.32f)),
-                    Triple("中", c.accent, Offset(0.36f, 0.68f)), Triple("Hai", c.chartSeries[3], Offset(0.7f, 0.66f)))
-                bubbles.forEach { (txt, col, o) -> speechBubble(Offset(w * o.x, h * o.y), w * 0.15f, col) ; drawLabel(measurer, txt, Offset(w * o.x, h * o.y), (w * 0.09f).toSp(), Color.White) }
+                // Each bubble's letters use the matching on-colour, so they stay readable in dark mode (ART-03).
+                val bubbles = listOf(Bubble("Aa", c.primary, c.onPrimary, Offset(0.3f, 0.36f)), Bubble("ع", c.secondary, c.onSecondary, Offset(0.68f, 0.32f)),
+                    Bubble("中", c.accent, c.onAccent, Offset(0.36f, 0.68f)), Bubble("Hai", c.info, c.onInfo, Offset(0.7f, 0.66f)))
+                bubbles.forEach { b -> speechBubble(Offset(w * b.at.x, h * b.at.y), w * 0.15f, b.fill) ; drawLabel(measurer, b.text, Offset(w * b.at.x, h * b.at.y), (w * 0.09f).toSp(), b.ink) }
             }
             HeroKind.REVIEW_DONE, HeroKind.SUCCESS -> {
                 drawStar(Offset(w / 2, h * 0.47f), w * 0.22f, c.accent)
@@ -246,7 +247,7 @@ fun HeroIllustration(kind: HeroKind, description: String, modifier: Modifier = M
             }
             HeroKind.EMPTY_LIBRARY -> {
                 for (i in 0..2) drawRoundRect(listOf(c.primary, c.secondary, c.accent)[i], Offset(w * (0.3f + i * 0.08f), h * (0.28f + i * 0.05f)), Size(w * 0.3f, h * 0.4f), CornerRadius(w * 0.03f), alpha = 0.85f)
-                for (i in 0..3) drawLine(Color.White, Offset(w * 0.5f, h * (0.46f + i * 0.06f)), Offset(w * 0.68f, h * (0.46f + i * 0.06f)), w * 0.012f)
+                for (i in 0..3) drawLine(c.onAccent, Offset(w * 0.5f, h * (0.46f + i * 0.06f)), Offset(w * 0.68f, h * (0.46f + i * 0.06f)), w * 0.012f)
             }
             HeroKind.PRIVACY -> {
                 val shield = Path().apply {
@@ -254,8 +255,8 @@ fun HeroIllustration(kind: HeroKind, description: String, modifier: Modifier = M
                     quadraticTo(w * 0.66f, h * 0.72f, w * 0.5f, h * 0.8f); quadraticTo(w * 0.34f, h * 0.72f, w * 0.3f, h * 0.55f); lineTo(w * 0.28f, h * 0.3f); close()
                 }
                 drawPath(shield, c.primary)
-                drawRoundRect(Color.White, Offset(w * 0.42f, h * 0.48f), Size(w * 0.16f, h * 0.14f), CornerRadius(w * 0.02f))
-                drawArc(Color.White, 180f, 180f, false, Offset(w * 0.445f, h * 0.4f), Size(w * 0.11f, h * 0.14f), style = Stroke(w * 0.025f))
+                drawRoundRect(c.onPrimary, Offset(w * 0.42f, h * 0.48f), Size(w * 0.16f, h * 0.14f), CornerRadius(w * 0.02f))
+                drawArc(c.onPrimary, 180f, 180f, false, Offset(w * 0.445f, h * 0.4f), Size(w * 0.11f, h * 0.14f), style = Stroke(w * 0.025f))
             }
             HeroKind.OFFLINE -> {
                 drawCircle(c.textMuted, w * 0.1f, Offset(w * 0.42f, h * 0.5f)); drawCircle(c.textMuted, w * 0.13f, Offset(w * 0.56f, h * 0.45f))
@@ -264,8 +265,8 @@ fun HeroIllustration(kind: HeroKind, description: String, modifier: Modifier = M
             }
             HeroKind.ERROR -> {
                 drawCircle(c.error, w * 0.2f, Offset(w / 2, h / 2))
-                drawLine(Color.White, Offset(w * 0.5f, h * 0.38f), Offset(w * 0.5f, h * 0.53f), w * 0.04f, StrokeCap.Round)
-                drawCircle(Color.White, w * 0.025f, Offset(w * 0.5f, h * 0.61f))
+                drawLine(c.onError, Offset(w * 0.5f, h * 0.38f), Offset(w * 0.5f, h * 0.53f), w * 0.04f, StrokeCap.Round)
+                drawCircle(c.onError, w * 0.025f, Offset(w * 0.5f, h * 0.61f))
             }
             HeroKind.MICROPHONE -> {
                 drawRoundRect(c.primary, Offset(w * 0.42f, h * 0.24f), Size(w * 0.16f, h * 0.32f), CornerRadius(w * 0.08f))
@@ -290,6 +291,8 @@ fun HeroIllustration(kind: HeroKind, description: String, modifier: Modifier = M
         }
     }
 }
+
+private class Bubble(val text: String, val fill: Color, val ink: Color, val at: Offset)
 
 private fun DrawScope.speechBubble(center: Offset, r: Float, color: Color) {
     drawCircle(color, r, center)
@@ -323,7 +326,7 @@ fun AchievementBadge(glyph: String, unlocked: Boolean, description: String, modi
         val fill = if (unlocked) c.accent else c.disabled
         drawCircle(fill.copy(alpha = 0.25f), w / 2)
         drawCircle(fill, w * 0.38f)
-        drawCircle(Color.White.copy(alpha = 0.35f), w * 0.38f, style = Stroke(w * 0.04f))
+        drawCircle((if (unlocked) c.onAccent else c.onDisabled).copy(alpha = 0.35f), w * 0.38f, style = Stroke(w * 0.04f))
         drawLabel(measurer, glyph, Offset(w / 2, w / 2), (w * 0.3f).toSp(), if (unlocked) c.onAccent else c.onDisabled)
     }
 }

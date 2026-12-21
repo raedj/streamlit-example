@@ -452,6 +452,8 @@ private fun MatchCell(text: String, language: LanguageCode?, selected: Boolean, 
     ) {
         if (language != null) LearningText(text, language, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
         else Text(text, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
+        // A matched pair shows a tick too, not only the green fill (UX-18).
+        if (done) com.polyglot.academy.ui.designsystem.StatusIcon(com.polyglot.academy.ui.designsystem.StatusKind.SUCCESS, null, Modifier.align(Alignment.TopEnd), size = 16.dp)
     }
 }
 

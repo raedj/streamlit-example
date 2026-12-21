@@ -32,6 +32,7 @@ import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
@@ -279,6 +280,15 @@ class UiFlowTest {
         "hello".forEach { letter -> onNodeWithText(letter.toString()).performClick() }
         onNodeWithText("Check").performClick()
         waitForText("Correct!")
+    }
+
+    /** UX-06: the lesson bar follows the real status-bar inset (none on desktop), not a fixed 24dp band. */
+    @Test fun theLessonCloseButtonSitsAtTheTopWithoutAFixedBand() = runDesktopComposeUiTest(800, 1700) {
+        val app = TestApp(); app.profile()
+        setContent { AppUnderTest(app, listOf(Route.TabRoot(Tab.HOME), Route.LessonPlayer("en_l_greetings"))) }
+        waitUntil(timeoutMillis = 10_000) { onAllNodes(androidx.compose.ui.test.hasContentDescription("Close")).fetchSemanticsNodes().isNotEmpty() }
+        val top = onAllNodes(androidx.compose.ui.test.hasContentDescription("Close"))[0].getUnclippedBoundsInRoot().top
+        assertTrue(top < androidx.compose.ui.unit.Dp(20f), "close button top = $top")
     }
 
     @Test fun theHomeSuggestionOpensTheLessonItselfInOneTap() = runDesktopComposeUiTest(800, 1700) {

@@ -114,7 +114,7 @@ fun PracticeScreen() {
         }
         var showMore by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
         (if (showMore) pinned + more else pinned).forEachIndexed { i, (keys, icon, route) ->
-            HubRow(s[keys.first], s[keys.second], icon, c.chartSeries[i % c.chartSeries.size]) { app.nav.push(route) }
+            HubRow(s[keys.first], s[keys.second], icon, listOf(c.primary, c.secondary, c.accent, c.info)[i % 4]) { app.nav.push(route) }
         }
         com.polyglot.academy.ui.designsystem.QuietButton(s[if (showMore) K.PRACTICE_LESS else K.PRACTICE_MORE], { showMore = !showMore })
     }

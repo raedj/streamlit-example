@@ -138,7 +138,7 @@ private fun SpeakingStats(r: FluencyReport) {
     }
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         StatTile(r.wordsPerMinute?.toString() ?: dash, s[K.SPEAKING_WPM], Icons.Filled.Speed, c.accent, Modifier.weight(1f))
-        StatTile(r.spokenShare?.let { "${(it * 100).toInt()}%" } ?: dash, s[K.SPEAKING_SPOKEN_SHARE], Icons.Filled.Mic, c.chartSeries[3], Modifier.weight(1f))
+        StatTile(r.spokenShare?.let { "${(it * 100).toInt()}%" } ?: dash, s[K.SPEAKING_SPOKEN_SHARE], Icons.Filled.Mic, c.info, Modifier.weight(1f))
     }
     PolyCard {
         Text(r.lexicalVariety?.let { s.f(K.SPEAKING_VARIETY, (it * 100).toInt()) } ?: s[K.SPEAKING_VARIETY_LOW], style = MaterialTheme.typography.bodyMedium)

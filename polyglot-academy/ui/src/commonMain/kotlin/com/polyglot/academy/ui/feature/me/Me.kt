@@ -103,11 +103,11 @@ fun MeScreen() {
         HubRow(s[K.ME_PROGRESS], "", Icons.Filled.Insights, c.primary) { app.nav.push(Route.Progress) }
         HubRow(s[K.ME_PLAN], "", Icons.Filled.CalendarMonth, c.secondary) { app.nav.push(Route.Plan) }
         HubRow(s[K.ME_VOCAB], "", Icons.Filled.AutoStories, c.accent) { app.nav.push(Route.Vocabulary) }
-        HubRow(s[K.ME_LIBRARY], "", Icons.Filled.FolderOpen, c.chartSeries[3]) { app.nav.push(Route.Library) }
-        HubRow(s[K.ME_ASSESS], "", Icons.Filled.Assessment, c.chartSeries[4]) { app.nav.push(Route.Assessment(profile.activeLearningLanguage)) }
-        HubRow(s[K.ME_HISTORY], "", Icons.Filled.History, c.chartSeries[5]) { app.nav.push(Route.History) }
+        HubRow(s[K.ME_LIBRARY], "", Icons.Filled.FolderOpen, c.info) { app.nav.push(Route.Library) }
+        HubRow(s[K.ME_ASSESS], "", Icons.Filled.Assessment, c.secondary) { app.nav.push(Route.Assessment(profile.activeLearningLanguage)) }
+        HubRow(s[K.ME_HISTORY], "", Icons.Filled.History, c.iconTint) { app.nav.push(Route.History) }
         HubRow(s[K.ME_SEARCH], "", Icons.Filled.Search, c.primary) { app.nav.push(Route.Search) }
-        HubRow(s[K.ME_SETTINGS], "", Icons.Filled.Settings, c.textSecondary) { app.nav.push(Route.Settings) }
+        HubRow(s[K.ME_SETTINGS], "", Icons.Filled.Settings, c.iconTint) { app.nav.push(Route.Settings) }
         HubRow(s[K.ME_HELP], "", Icons.AutoMirrored.Filled.Help, c.info) { app.nav.push(Route.SettingsPage(SettingsSection.HELP)) }
     }
 }

@@ -45,6 +45,8 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Cancel
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.filled.Stop
@@ -556,6 +558,25 @@ fun ConfirmDialog(title: String, text: String, confirm: String, dismiss: String,
     )
 }
 
+enum class StatusKind { SUCCESS, WARNING, ERROR, INFO }
+
+/**
+ * A state shown by shape as well as colour (UX-18): tick, warning triangle, cross or "i". Pass a
+ * [description] when the icon is the only place the state appears; leave it null when nearby text
+ * or the parent's stateDescription already says it.
+ */
+@Composable
+fun StatusIcon(kind: StatusKind, description: String?, modifier: Modifier = Modifier, size: Dp = 20.dp) {
+    val c = PolyglotTheme.colors
+    val (icon, tint) = when (kind) {
+        StatusKind.SUCCESS -> Icons.Filled.CheckCircle to c.success
+        StatusKind.WARNING -> Icons.Filled.Warning to c.warning
+        StatusKind.ERROR -> Icons.Filled.Cancel to c.error
+        StatusKind.INFO -> Icons.Filled.Info to c.info
+    }
+    Icon(icon, contentDescription = description, tint = tint, modifier = modifier.size(size))
+}
+
 @Composable
 fun AudioButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, playing: Boolean = false) {
     val c = PolyglotTheme.colors
@@ -590,7 +611,7 @@ fun MicButton(state: MicVisualState, label: String, stateLabel: String, onClick:
         ) {
             when (state) {
                 MicVisualState.PROCESSING -> CircularProgressIndicator(Modifier.size(28.dp), color = c.onSecondary, strokeWidth = 3.dp)
-                MicVisualState.LISTENING -> Icon(Icons.Filled.Stop, null, tint = Color.White, modifier = Modifier.size(32.dp))
+                MicVisualState.LISTENING -> Icon(Icons.Filled.Stop, null, tint = c.onError, modifier = Modifier.size(32.dp))
                 MicVisualState.UNAVAILABLE -> Icon(Icons.Filled.MicOff, null, tint = c.onDisabled, modifier = Modifier.size(30.dp))
                 MicVisualState.IDLE -> Icon(Icons.Filled.Mic, null, tint = c.onPrimary, modifier = Modifier.size(32.dp))
             }

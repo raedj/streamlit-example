@@ -32,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -290,8 +291,13 @@ private fun Welcome() {
         val scope = rememberCoroutineScope()
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Languages.interfaceLanguages.forEach { lp ->
-                QuietButton(lp.nativeName, { scope.launch { app.services.store.updateProfile { it.copy(interfaceLanguage = lp.code) } } },
-                    color = if (s.language == lp.code) c.primary else c.textSecondary)
+                // The chosen language gets a tick and the selected state, not only a colour (UX-18).
+                val chosen = s.language == lp.code
+                Row(Modifier.semantics { selected = chosen }, verticalAlignment = Alignment.CenterVertically) {
+                    if (chosen) Icon(Icons.Filled.CheckCircle, null, tint = c.primary, modifier = Modifier.size(18.dp))
+                    QuietButton(lp.nativeName, { scope.launch { app.services.store.updateProfile { it.copy(interfaceLanguage = lp.code) } } },
+                        color = if (chosen) c.primary else c.textSecondary)
+                }
             }
         }
     }

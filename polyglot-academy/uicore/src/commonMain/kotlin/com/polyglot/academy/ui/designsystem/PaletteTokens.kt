@@ -40,6 +40,18 @@ data class PaletteSpec(
     val focus: Long,
     val selection: Long,
     val progressTrack: Long,
+    /** Text and icons drawn on the filled semantic colours (ART-03, UX-07). */
+    val onSuccess: Long,
+    val onWarning: Long,
+    val onError: Long,
+    val onInfo: Long,
+    /** Neutral icons on surfaces, instead of borrowing chart colours (UX-18). At least 3:1. */
+    val iconTint: Long,
+    val iconTintMuted: Long,
+    /** Visible card and control outlines (at least 1.8:1 on the background). */
+    val borderStrong: Long,
+    /** Dimming behind sheets and dialogs. */
+    val scrim: Long,
     val chartSeries: List<Long>,
     val isDark: Boolean,
 )
@@ -58,8 +70,10 @@ object PaletteTokens {
         warning = 0xFF9A4A00, warningContainer = 0xFFFFEFD6,
         error = 0xFFB42318, errorContainer = 0xFFFDE4E1,
         info = 0xFF1D4ED8, infoContainer = 0xFFE0E9FF,
-        disabled = 0xFFE3E6EA, onDisabled = 0xFF6E7781,
+        disabled = 0xFFE3E6EA, onDisabled = 0xFF5A626C,
         focus = 0xFF4F4FC2, selection = 0xFFD3F1EE, progressTrack = 0xFFE3E8EC,
+        onSuccess = 0xFFFFFFFF, onWarning = 0xFFFFFFFF, onError = 0xFFFFFFFF, onInfo = 0xFFFFFFFF,
+        iconTint = 0xFF424B57, iconTintMuted = 0xFF5F6874, borderStrong = 0xFFA9B2BC, scrim = 0x99000000,
         chartSeries = listOf(0xFF0B6E6A, 0xFF4F4FC2, 0xFFB45309, 0xFFC2185B, 0xFF2E7D32, 0xFF5D4037),
         isDark = false,
     )
@@ -77,8 +91,10 @@ object PaletteTokens {
         warning = 0xFFFFC266, warningContainer = 0xFF4A3110,
         error = 0xFFFF9C92, errorContainer = 0xFF4F1A16,
         info = 0xFF93B4FF, infoContainer = 0xFF1B2D58,
-        disabled = 0xFF283136, onDisabled = 0xFF8C979E,
+        disabled = 0xFF283136, onDisabled = 0xFFA7B1B7,
         focus = 0xFFB2B2FF, selection = 0xFF0E4A47, progressTrack = 0xFF2A353B,
+        onSuccess = 0xFF00391C, onWarning = 0xFF3D2200, onError = 0xFF5C0F0A, onInfo = 0xFF0A2463,
+        iconTint = 0xFFBCC6CC, iconTintMuted = 0xFF97A2A9, borderStrong = 0xFF56656D, scrim = 0x99000000,
         chartSeries = listOf(0xFF5ED6CC, 0xFFB2B2FF, 0xFFFFB960, 0xFFF48FB1, 0xFF81C784, 0xFFBCAAA4),
         isDark = true,
     )
@@ -86,8 +102,10 @@ object PaletteTokens {
     /** High-contrast variant: stronger text and borders, used when the learner enables it. */
     fun highContrast(base: PaletteSpec) = if (base.isDark) base.copy(
         textSecondary = 0xFFE2E8EC, textMuted = 0xFFCAD3D8, border = 0xFF8A979E, background = 0xFF000000, surface = 0xFF0B0F11,
+        iconTint = 0xFFE2E8EC, iconTintMuted = 0xFFCAD3D8, borderStrong = 0xFFB5C0C6,
     ) else base.copy(
         textSecondary = 0xFF242B33, textMuted = 0xFF39424C, border = 0xFF6B7682, background = 0xFFFFFFFF,
+        iconTint = 0xFF242B33, iconTintMuted = 0xFF39424C, borderStrong = 0xFF4A545F,
     )
 }
 
