@@ -46,6 +46,9 @@ class ContrastTest {
             val r = Contrast.ratio(p.borderStrong, s)
             assertTrue(r >= 1.8, "$name borderStrong on $sn = $r (needs 1.8)")
         }
+        // ART-16: the edge of a card that can be tapped.
+        val edge = Contrast.ratio(p.borderStrong, p.card)
+        assertTrue(edge >= 2.0, "$name borderStrong on card = $edge (needs 2.0)")
         assertTrue((p.scrim ushr 24) in 0x66..0xCC, "$name scrim should dim, not hide or vanish")
     }
 

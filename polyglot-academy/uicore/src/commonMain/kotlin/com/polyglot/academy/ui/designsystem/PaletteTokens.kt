@@ -48,10 +48,11 @@ data class PaletteSpec(
     /** Neutral icons on surfaces, instead of borrowing chart colours (UX-18). At least 3:1. */
     val iconTint: Long,
     val iconTintMuted: Long,
-    /** Visible card and control outlines (at least 1.8:1 on the background). */
+    /** Visible card and control outlines (at least 1.8:1 on the background, 2:1 on a card). */
     val borderStrong: Long,
     /** Dimming behind sheets and dialogs. */
     val scrim: Long,
+    /** Told apart from each other, and the fourth and fifth from success and error (ART-08); ChartColourTest measures it. */
     val chartSeries: List<Long>,
     val isDark: Boolean,
 )
@@ -74,7 +75,7 @@ object PaletteTokens {
         focus = 0xFF4F4FC2, selection = 0xFFD3F1EE, progressTrack = 0xFFE3E8EC,
         onSuccess = 0xFFFFFFFF, onWarning = 0xFFFFFFFF, onError = 0xFFFFFFFF, onInfo = 0xFFFFFFFF,
         iconTint = 0xFF424B57, iconTintMuted = 0xFF5F6874, borderStrong = 0xFFA9B2BC, scrim = 0x99000000,
-        chartSeries = listOf(0xFF0B6E6A, 0xFF4F4FC2, 0xFFB45309, 0xFFC2185B, 0xFF2E7D32, 0xFF5D4037),
+        chartSeries = listOf(0xFF0B6E6A, 0xFF4F4FC2, 0xFFB45309, 0xFF8E24AA, 0xFF0586C7, 0xFF5D4037),
         isDark = false,
     )
 
@@ -95,7 +96,7 @@ object PaletteTokens {
         focus = 0xFFB2B2FF, selection = 0xFF0E4A47, progressTrack = 0xFF2A353B,
         onSuccess = 0xFF00391C, onWarning = 0xFF3D2200, onError = 0xFF5C0F0A, onInfo = 0xFF0A2463,
         iconTint = 0xFFBCC6CC, iconTintMuted = 0xFF97A2A9, borderStrong = 0xFF56656D, scrim = 0x99000000,
-        chartSeries = listOf(0xFF5ED6CC, 0xFFB2B2FF, 0xFFFFB960, 0xFFF48FB1, 0xFF81C784, 0xFFBCAAA4),
+        chartSeries = listOf(0xFF5ED6CC, 0xFFB2B2FF, 0xFFFFB960, 0xFFCE93D8, 0xFF38BDF8, 0xFFBCAAA4),
         isDark = true,
     )
 

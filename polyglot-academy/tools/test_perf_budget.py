@@ -54,6 +54,18 @@ class PerfBudgetTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             pb.accept(grown, budget, '  ', '2026-12-19')
 
+    def test_pictures_have_a_fixed_limit_that_accepting_does_not_raise(self):
+        fake_apk(self.apk)
+        with zipfile.ZipFile(self.apk, 'a') as z:
+            z.writestr('res/drawable/hero.webp', b'p' * 900)
+            z.writestr('assets/photo.PNG', b'p' * 200)
+        m = {'debug': pb.measure(self.apk)}
+        self.assertEqual(1100, m['debug']['image_asset_bytes'])
+        budget = pb.accept(m, {'max_bytes': {'image_asset_bytes': 1000}, 'baseline': {}, 'history': []}, 'pictures', '2026-12-21')
+        self.assertEqual(['debug image_asset_bytes 1100 > 1000'], pb.check(m, budget)[1])
+        budget['max_bytes']['image_asset_bytes'] = 1100
+        self.assertEqual([], pb.check(m, budget)[1])
+
     def test_a_variant_without_baseline_fails_and_a_missing_build_is_reported(self):
         fake_apk(self.apk)
         m = {'debug': pb.measure(self.apk)}

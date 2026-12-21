@@ -10,6 +10,7 @@ androidApp/build/outputs/apk/<variant>/ the script measures the file size, the n
 the dex method references (from each dex header), and the bytes of native libraries and assets.
 A value may grow by at most "max_growth" (a share, 0.10 = 10%) over its baseline; going over fails
 the check until someone accepts the new size with a reason, which is kept in the file's history.
+Pictures (image_asset_bytes) have a fixed limit instead, "max_bytes", which --accept does not raise (ART-17).
 Nothing is estimated: a variant that was not built is reported as missing, not passed.
 
 Start-up time and memory can only be measured on a phone: see docs/DEVICE_CHECKLIST_AR.md, item 1.6.
@@ -26,7 +27,8 @@ import zipfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.normpath(os.path.join(HERE, '..'))
 BUDGET = os.path.join(REPO, 'docs', 'PERF_BUDGET.json')
-METRICS = ['apk_bytes', 'dex_files', 'dex_method_refs', 'native_lib_bytes', 'asset_bytes']
+METRICS = ['apk_bytes', 'dex_files', 'dex_method_refs', 'native_lib_bytes', 'asset_bytes', 'image_asset_bytes']
+IMAGE_TYPES = ('.png', '.webp', '.jpg', '.jpeg', '.gif', '.avif', '.svg')
 # A dex header keeps the number of method references at byte 88 (method_ids_size, little-endian).
 DEX_MAGIC = b'dex\n'
 METHOD_IDS_OFFSET = 88
@@ -34,10 +36,12 @@ METHOD_IDS_OFFSET = 88
 
 def measure(apk_path):
     """The budget metrics of one APK."""
-    out = {'apk_bytes': os.path.getsize(apk_path), 'dex_files': 0, 'dex_method_refs': 0, 'native_lib_bytes': 0, 'asset_bytes': 0}
+    out = {'apk_bytes': os.path.getsize(apk_path), 'dex_files': 0, 'dex_method_refs': 0, 'native_lib_bytes': 0, 'asset_bytes': 0, 'image_asset_bytes': 0}
     with zipfile.ZipFile(apk_path) as z:
         for info in z.infolist():
             name = info.filename
+            if name.lower().endswith(IMAGE_TYPES):
+                out['image_asset_bytes'] += info.file_size
             if name.startswith('classes') and name.endswith('.dex') and '/' not in name:
                 with z.open(info) as f:
                     head = f.read(METHOD_IDS_OFFSET + 4)
@@ -74,7 +78,14 @@ def check(measured, budget):
             lines.append(f'{variant}: no baseline yet; run with --accept to record one')
             failures.append(f'{variant}: no baseline')
             continue
+        for m, cap in budget.get('max_bytes', {}).items():
+            over = now[m] > cap
+            lines.append(f'{variant} {m}: {now[m]} (fixed limit {cap}){"  OVER" if over else ""}')
+            if over:
+                failures.append(f'{variant} {m} {now[m]} > {cap}')
         for m in METRICS:
+            if m in budget.get('max_bytes', {}):
+                continue
             b, v = base.get(m), now[m]
             if b is None:
                 lines.append(f'{variant} {m}: {v} (no baseline)')

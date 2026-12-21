@@ -237,7 +237,8 @@ fun PolyCard(
         modifier = if (onClick != null) base.clip(shape).clickable(onClickLabel = onClickLabel, role = Role.Button, onClick = onClick) else base,
         shape = shape,
         colors = CardDefaults.cardColors(containerColor = containerColor, contentColor = c.textPrimary),
-        border = if (border) BorderStroke(1.dp, c.divider) else null,
+        // A card that can be tapped has a clearer edge than one that only holds text (ART-16).
+        border = if (border) BorderStroke(1.dp, if (onClick != null) c.borderStrong else c.divider) else null,
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
         Column(Modifier.padding(contentPadding), verticalArrangement = Arrangement.spacedBy(PolyglotTheme.spacing.sm), content = content)
