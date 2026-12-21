@@ -1815,5 +1815,8 @@ internal object EnglishStrings {
         K.BANNER_SUCCESS to "Done",
         K.BANNER_WARNING to "Warning",
         K.BANNER_ERROR to "Error",
+        K.STATE_OPEN to "Open",
+        K.STATE_CLOSED to "Closed",
+        K.SUMMARY_PRACTISE_COUNT to "Practise your mistake|Practise your {0} mistakes",
     ) }
 }

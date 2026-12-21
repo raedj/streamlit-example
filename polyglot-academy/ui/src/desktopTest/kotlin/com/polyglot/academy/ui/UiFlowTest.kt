@@ -543,6 +543,51 @@ class UiFlowTest {
         waitForText("${idx + 2}/${lesson.exercises.size}")
     }
 
+    /** A lesson ending in a typed gap, answered wrongly, on a small phone with large text (360×640 dp, text ×1.3). */
+    private fun androidx.compose.ui.test.ComposeUiTest.wrongLastGapOnASmallPhone(): com.polyglot.academy.core.model.Lesson {
+        val app = TestApp(); app.profile()
+        val lesson = com.polyglot.academy.core.content.Curriculum.of(LanguageCode.ENGLISH).lessons
+            .first { it.exercises.last() is com.polyglot.academy.core.model.Exercise.FillInBlank }
+        runBlocking { app.services.study.saveResumePoint(lesson, lesson.exercises.lastIndex) }
+        setContent {
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(1f, 1.3f)) {
+                com.polyglot.academy.ui.app.PolyglotApp(app.services, com.polyglot.academy.ui.app.NoopPlatformUi, listOf(Route.TabRoot(Tab.HOME), Route.LessonPlayer(lesson.id)))
+            }
+        }
+        waitUntil(timeoutMillis = 10_000) { onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
+        onNode(hasSetTextAction()).performTextInput("zzqx")
+        onNodeWithText("Check").performClick()
+        waitForText("Not quite")
+        return lesson
+    }
+
+    /** UX-04: on a phone the verdict is pinned with its buttons, not placed in the scrolling exercise below the fold. */
+    @Test fun onASmallPhoneTheVerdictIsInViewWithoutScrolling() = runDesktopComposeUiTest(360, 640) {
+        wrongLastGapOnASmallPhone()
+        val verdict = onNodeWithText("Not quite").fetchSemanticsNode()
+        var parent = verdict.parent
+        while (parent != null) {
+            assertTrue(androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange !in parent.config, "the verdict scrolls with the exercise")
+            parent = parent.parent
+        }
+        listOf("Not quite", "Try again", "Done").forEach { label ->
+            val box = onAllNodesWithText(label).fetchSemanticsNodes().last().let { n -> onNode(androidx.compose.ui.test.SemanticsMatcher("same node") { it.id == n.id }).getUnclippedBoundsInRoot() }
+            assertTrue(box.top >= androidx.compose.ui.unit.Dp(0f) && box.bottom <= androidx.compose.ui.unit.Dp(640f), "$label at $box")
+        }
+    }
+
+    /** UX-05: the summary leads with one primary action, within the first 600 dp; the details are folded below it. */
+    @Test fun theSummaryPutsItsPrimaryActionFirst() = runDesktopComposeUiTest(360, 1400) {
+        wrongLastGapOnASmallPhone()
+        onNodeWithText("Done").performClick()
+        waitForText("Your mistakes (1)")
+        val primary = onAllNodesWithText("Next lesson:", substring = true).fetchSemanticsNodes().firstOrNull()
+            ?: onAllNodesWithText("Back to home").fetchSemanticsNodes().first()
+        val top = onNode(androidx.compose.ui.test.SemanticsMatcher("primary") { it.id == primary.id }).getUnclippedBoundsInRoot().top
+        assertTrue(top < androidx.compose.ui.unit.Dp(600f), "primary action at $top")
+        assertTrue(onAllNodesWithText("Your answer: zzqx").fetchSemanticsNodes().isEmpty(), "the mistakes are folded")
+    }
+
     @Test fun theSummaryListsFirstTryMistakesAndPractisesThemAgain() = runDesktopComposeUiTest(800, 1700) {
         val app = TestApp(); app.profile()
         // A lesson that ends with a typed gap, so one wrong answer takes it to the summary.
@@ -557,8 +602,11 @@ class UiFlowTest {
         waitForText("Not quite")
         onNodeWithText("Done").performClick()
         waitForText("Your mistakes (1)")
+        // UX-05: the list is folded under its header; "Next" or "Back to home" comes first.
+        assertTrue(onAllNodesWithText("Your answer: zzqx").fetchSemanticsNodes().isEmpty())
+        onNodeWithText("Your mistakes (1)").performScrollTo().performClick()
         onNodeWithText("Your answer: zzqx").assertExists()
-        onNodeWithText("Practise them now").performScrollTo().performClick()
+        onNodeWithText("Practise your mistake").performScrollTo().performClick()
         waitForText("Your mistakes again")
         waitUntil(timeoutMillis = 5_000) { onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
         onNode(hasSetTextAction()).performTextInput(gap.acceptedAnswers.first())

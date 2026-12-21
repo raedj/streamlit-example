@@ -650,17 +650,11 @@ fun LearningText(
 fun FeedbackPanel(correct: Boolean, title: String, detail: String?, modifier: Modifier = Modifier, cue: Boolean = true, extra: (@Composable ColumnScope.() -> Unit)? = null) {
     val c = PolyglotTheme.colors
     val motion = PolyglotTheme.motion
-    val cues = LocalAnswerCues.current
-    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     val visible = remember { androidx.compose.animation.core.MutableTransitionState(motion.reduced).apply { targetState = true } }
     val shake = remember { androidx.compose.animation.core.Animatable(0f) }
     val pop = remember { androidx.compose.animation.core.Animatable(if (motion.reduced) 1f else 0.4f) }
+    if (cue) AnswerCueEffect(correct)
     LaunchedEffect(Unit) {
-        if (cue) {
-            if (cues.haptics) haptic.performHapticFeedback(
-                if (correct) androidx.compose.ui.hapticfeedback.HapticFeedbackType.Confirm else androidx.compose.ui.hapticfeedback.HapticFeedbackType.Reject)
-            cues.playSound(correct)
-        }
         if (motion.reduced) return@LaunchedEffect
         launch { pop.animateTo(1f, motion.bouncySpring()) }
         if (!correct) for (x in listOf(10f, -8f, 6f, -4f, 0f)) shake.animateTo(x, motion.linear(MotionLoops.SHAKE_STEP))
@@ -681,6 +675,18 @@ fun FeedbackPanel(correct: Boolean, title: String, detail: String?, modifier: Mo
             if (detail != null) Text(detail, style = MaterialTheme.typography.bodyMedium, color = c.textPrimary)
             extra?.invoke(this)
         }
+    }
+}
+
+/** Vibrates and plays the right/wrong sound once when it enters the composition, as Settings allow. */
+@Composable
+fun AnswerCueEffect(correct: Boolean) {
+    val cues = LocalAnswerCues.current
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    LaunchedEffect(Unit) {
+        if (cues.haptics) haptic.performHapticFeedback(
+            if (correct) androidx.compose.ui.hapticfeedback.HapticFeedbackType.Confirm else androidx.compose.ui.hapticfeedback.HapticFeedbackType.Reject)
+        cues.playSound(correct)
     }
 }
 

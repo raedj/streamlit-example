@@ -1815,5 +1815,8 @@ internal object ArabicStrings {
         K.BANNER_SUCCESS to "تمّ",
         K.BANNER_WARNING to "تنبيه",
         K.BANNER_ERROR to "خطأ",
+        K.STATE_OPEN to "مفتوح",
+        K.STATE_CLOSED to "مغلق",
+        K.SUMMARY_PRACTISE_COUNT to "لا أخطاء للتدرّب عليها|تدرّب على خطئك|تدرّب على خطأيك|تدرّب على أخطائك الـ{0}|تدرّب على أخطائك الـ{0}|تدرّب على أخطائك الـ{0}",
     ) }
 }

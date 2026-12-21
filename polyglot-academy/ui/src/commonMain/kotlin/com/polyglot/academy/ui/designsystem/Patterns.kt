@@ -27,6 +27,24 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material3.Icon
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextDirection
 
 /*
  * The shared patterns 11-DESIGN-SYSTEM section 4 asks for (UX-23). Screens adopt them in Phase 6
@@ -35,8 +53,10 @@ import kotlinx.coroutines.delay
  */
 
 /**
- * The answer verdict, pinned under the exercise with the button that moves on (UX-04). The state is
- * given by icon and words as well as colour, and is announced politely once.
+ * The answer verdict, pinned to the bottom edge with the button that moves on (UX-04), so it is in view
+ * on a small phone however long the exercise is. The state is given by icon and words as well as colour,
+ * and is announced at once. [why] is the explanation, opened on demand inside the bar; with [cue] the
+ * bar also vibrates and plays the right/wrong sound once, as Settings allow.
  */
 @Composable
 fun VerdictBar(
@@ -46,28 +66,87 @@ fun VerdictBar(
     onNext: () -> Unit,
     modifier: Modifier = Modifier,
     detail: String? = null,
+    secondary: String? = null,
+    onSecondary: (() -> Unit)? = null,
+    whyLabel: String? = null,
+    why: (@Composable ColumnScope.() -> Unit)? = null,
+    openLabel: String = "",
+    closedLabel: String = "",
+    cue: Boolean = false,
 ) {
     val c = PolyglotTheme.colors
+    val motion = PolyglotTheme.motion
     val (container, edge) = when (kind) {
         StatusKind.SUCCESS -> c.successContainer to c.success
         StatusKind.WARNING -> c.warningContainer to c.warning
         StatusKind.ERROR -> c.errorContainer to c.error
         StatusKind.INFO -> c.infoContainer to c.info
     }
-    Column(
-        modifier.fillMaxWidth().background(container).border(1.dp, edge).navigationBarsPadding()
-            .padding(horizontal = PolyglotTheme.spacing.gutter, vertical = PolyglotTheme.spacing.md),
-        verticalArrangement = Arrangement.spacedBy(PolyglotTheme.spacing.sm),
-    ) {
-        Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }, verticalAlignment = Alignment.CenterVertically) {
-            StatusIcon(kind, null, size = 24.dp)
-            Spacer(Modifier.width(PolyglotTheme.spacing.sm))
-            Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleMedium, color = c.textPrimary)
-                if (detail != null) Text(detail, style = MaterialTheme.typography.bodyMedium, color = c.textPrimary)
+    if (cue) AnswerCueEffect(kind == StatusKind.SUCCESS)
+    var open by remember { mutableStateOf(false) }
+    val visible = remember { MutableTransitionState(motion.reduced).apply { targetState = true } }
+    AnimatedVisibility(visible, enter = fadeIn(motion.tween(MotionToken.SHORT)) + slideInVertically(motion.tween(MotionToken.MEDIUM)) { it / 2 }) {
+        Column(
+            modifier.fillMaxWidth().background(container).border(1.dp, edge).navigationBarsPadding()
+                .padding(horizontal = PolyglotTheme.spacing.gutter, vertical = PolyglotTheme.spacing.md),
+            verticalArrangement = Arrangement.spacedBy(PolyglotTheme.spacing.sm),
+        ) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.weight(1f).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Assertive }, verticalAlignment = Alignment.CenterVertically) {
+                    StatusIcon(kind, null, size = 24.dp)
+                    Spacer(Modifier.width(PolyglotTheme.spacing.sm))
+                    Column(Modifier.weight(1f)) {
+                        Text(title, style = MaterialTheme.typography.titleMedium, color = c.textPrimary)
+                        if (detail != null) Text(detail, style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Content), color = c.textPrimary)
+                    }
+                }
+                if (why != null && whyLabel != null) {
+                    TextButton(onClick = { open = !open }, modifier = Modifier.semantics { if (openLabel.isNotEmpty()) stateDescription = if (open) openLabel else closedLabel }) {
+                        Text(whyLabel, color = c.textPrimary)
+                        Icon(if (open) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, null, tint = c.iconTint)
+                    }
+                }
+            }
+            if (open && why != null) {
+                // The explanation may be long: it scrolls inside the bar, so the buttons stay in reach.
+                Column(Modifier.fillMaxWidth().heightIn(max = 220.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(PolyglotTheme.spacing.xs), content = why)
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(PolyglotTheme.spacing.sm)) {
+                if (secondary != null && onSecondary != null) SecondaryButton(secondary, onSecondary, Modifier.weight(1f))
+                PrimaryButton(nextLabel, onNext, Modifier.weight(if (secondary != null && onSecondary != null) 2f else 1f))
             }
         }
-        PrimaryButton(nextLabel, onNext, Modifier.fillMaxWidth())
+    }
+}
+
+/**
+ * A section whose body opens on demand (UX-05, UX-15). The header says whether it is open in words
+ * ([openLabel]/[closedLabel]) as well as by its arrow.
+ */
+@Composable
+fun ExpandableSection(
+    title: String,
+    openLabel: String,
+    closedLabel: String,
+    modifier: Modifier = Modifier,
+    initiallyOpen: Boolean = false,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val c = PolyglotTheme.colors
+    var open by rememberSaveable(title) { mutableStateOf(initiallyOpen) }
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(PolyglotTheme.spacing.sm)) {
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(PolyglotTheme.radii.md)).clickable(role = Role.Button) { open = !open }
+                .semantics(mergeDescendants = true) { stateDescription = if (open) openLabel else closedLabel }
+                .minTouchTarget().padding(vertical = PolyglotTheme.spacing.xs),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(if (open) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, null, tint = c.iconTint)
+            Spacer(Modifier.width(PolyglotTheme.spacing.sm))
+            Text(title, style = MaterialTheme.typography.titleSmall, color = c.textPrimary, modifier = Modifier.weight(1f))
+        }
+        if (open) content()
     }
 }
 

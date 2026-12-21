@@ -2,6 +2,7 @@ package com.polyglot.academy.ui.feature.lesson
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -79,6 +80,10 @@ import com.polyglot.academy.ui.designsystem.PrimaryButton
 import com.polyglot.academy.ui.designsystem.ProgressRing
 import com.polyglot.academy.ui.designsystem.SecondaryButton
 import com.polyglot.academy.ui.designsystem.StateMessage
+import com.polyglot.academy.ui.designsystem.StatusKind
+import com.polyglot.academy.ui.designsystem.VerdictBar
+import com.polyglot.academy.ui.designsystem.ExpandableSection
+import com.polyglot.academy.ui.designsystem.StatusChip
 import com.polyglot.academy.ui.i18n.K
 import com.polyglot.academy.ui.i18n.Labels
 import com.polyglot.academy.ui.i18n.LocalStrings
@@ -230,7 +235,32 @@ private fun LessonPlayer(lesson: Lesson, restart: Boolean, onRetry: () -> Unit) 
     if (confirmExit) ConfirmDialog(s[K.PLAYER_EXIT_TITLE], s[K.PLAYER_EXIT_BODY], s[K.PLAYER_EXIT_CONFIRM], s[K.PLAYER_STAY],
         onConfirm = { confirmExit = false; exit() }, onDismiss = { confirmExit = false })
 
+    /** The verdict in words: its kind, title and the right answer or missing words, shared by the bar and the side pane. */
+    fun verdictOf(a: Answer, ex: Exercise): Triple<StatusKind, String, String?> {
+        val verdict = a.outcome.note?.verdict
+        val kind = when {
+            a.outcome.correct -> StatusKind.SUCCESS
+            verdict == AnswerVerdict.ALMOST -> StatusKind.WARNING
+            else -> StatusKind.ERROR
+        }
+        val title = when {
+            verdict == AnswerVerdict.CORRECT_WITH_ACCENT_SLIP -> s[K.FEEDBACK_CORRECT_ACCENT]
+            a.outcome.correct -> s[K.FEEDBACK_CORRECT]
+            verdict == AnswerVerdict.ALMOST -> s[K.FEEDBACK_ALMOST]
+            else -> s[K.FEEDBACK_INCORRECT]
+        }
+        val detail = buildList {
+            if (a.outcome.expected.isNotBlank() && (!a.outcome.correct || verdict == AnswerVerdict.CORRECT_WITH_ACCENT_SLIP)) add(s.f(K.FEEDBACK_ANSWER_WAS, a.outcome.expected))
+            if (ex is Exercise.Dictation && !a.outcome.correct) {
+                val missing = AnswerChecker.missingWords(a.userAnswer, ex.audioText)
+                if (missing.isNotEmpty()) add(s.f(K.FEEDBACK_MISSING_WORDS, missing.joinToString(", ")))
+            }
+        }.joinToString("\n").ifEmpty { null }
+        return Triple(kind, title, detail)
+    }
+
     val c = PolyglotTheme.colors
+    val twoPanes = com.polyglot.academy.ui.designsystem.LocalWidthClass.current.twoPanes
     val actions = remember { ExerciseActionSlot() }
     val tilePool = remember(lessonId) { lesson.exercises.filterIsInstance<Exercise.Translate>().mapNotNull { it.acceptedAnswers.firstOrNull() } }
     val keys = remember { com.polyglot.academy.ui.feature.lesson.ExerciseKeySlot() }
@@ -274,13 +304,24 @@ private fun LessonPlayer(lesson: Lesson, restart: Boolean, onRetry: () -> Unit) 
             val feedbackFor = lastAnswer.takeIf { summary == null && answered && index >= 0 }
             if (feedbackFor != null) {
                 val ex = lesson.exercises[index]
-                ContentColumn(padding = PaddingValues(vertical = 12.dp)) {
+                val canRetry = !feedbackFor.outcome.correct && !(voiceAvailable == false && ex.needsAudio)
+                val retry = { answered = false; lastAnswer = null; attempt++; shownAt = services.clock.nowMillis() }
+                val nextLabel = if (index >= lesson.exercises.lastIndex) s[K.DONE] else s[K.CONTINUE]
+                if (twoPanes) ContentColumn(padding = PaddingValues(vertical = 12.dp)) {
+                    // A wide window has room for the verdict beside the exercise; only the buttons are pinned.
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        if (!feedbackFor.outcome.correct && !(voiceAvailable == false && ex.needsAudio)) {
-                            SecondaryButton(s[K.RETRY], { answered = false; lastAnswer = null; attempt++; shownAt = services.clock.nowMillis() }, Modifier.weight(1f))
-                        }
-                        PrimaryButton(if (index >= lesson.exercises.lastIndex) s[K.DONE] else s[K.CONTINUE], { advance() }, Modifier.weight(1f))
+                        if (canRetry) SecondaryButton(s[K.RETRY], retry, Modifier.weight(1f))
+                        PrimaryButton(nextLabel, { advance() }, Modifier.weight(1f))
                     }
+                } else key(index, attempt) {
+                    // On a phone the verdict is pinned with its buttons, so it is never below the fold (UX-04).
+                    val (kind, title, detail) = verdictOf(feedbackFor, ex)
+                    val explanation = ex.explanation?.forLanguage(explain)
+                    val why: (@Composable ColumnScope.() -> Unit)? = if (explanation == null) null else { { ExplanationRow(explanation) } }
+                    VerdictBar(kind, title, nextLabel, { advance() }, detail = detail,
+                        secondary = if (canRetry) s[K.RETRY] else null, onSecondary = retry,
+                        whyLabel = s[K.EXPLANATION], why = why,
+                        openLabel = s[K.STATE_OPEN], closedLabel = s[K.STATE_CLOSED], cue = true)
                 }
             } else if (summary == null && pinned != null) {
                 ContentColumn(padding = PaddingValues(vertical = 12.dp)) { pinned() }
@@ -312,26 +353,15 @@ private fun LessonPlayer(lesson: Lesson, restart: Boolean, onRetry: () -> Unit) 
                     key(index, attempt) { ExerciseView(ex, ctx, answered) { onAnswer(ex, it) } }
                     }, second = {
                     val a = lastAnswer
-                    if (!(answered && a != null) && com.polyglot.academy.ui.designsystem.LocalWidthClass.current.twoPanes) {
+                    if (!(answered && a != null) && twoPanes) {
                         PolyCard { Text(s[K.PLAYER_FEEDBACK_HERE], style = MaterialTheme.typography.bodyMedium, color = c.textMuted) }
                     }
                     if (answered && a != null) {
-                        val verdict = a.outcome.note?.verdict
-                        val title = when {
-                            verdict == AnswerVerdict.CORRECT_WITH_ACCENT_SLIP -> s[K.FEEDBACK_CORRECT_ACCENT]
-                            a.outcome.correct -> s[K.FEEDBACK_CORRECT]
-                            verdict == AnswerVerdict.ALMOST -> s[K.FEEDBACK_ALMOST]
-                            else -> s[K.FEEDBACK_INCORRECT]
-                        }
-                        val detail = buildList {
-                            if (a.outcome.expected.isNotBlank() && (!a.outcome.correct || verdict == AnswerVerdict.CORRECT_WITH_ACCENT_SLIP)) add(s.f(K.FEEDBACK_ANSWER_WAS, a.outcome.expected))
-                            if (ex is Exercise.Dictation && !a.outcome.correct) {
-                                val missing = AnswerChecker.missingWords(a.userAnswer, ex.audioText)
-                                if (missing.isNotEmpty()) add(s.f(K.FEEDBACK_MISSING_WORDS, missing.joinToString(", ")))
+                        if (twoPanes) {
+                            val (_, title, detail) = verdictOf(a, ex)
+                            FeedbackPanel(a.outcome.correct, title, detail) {
+                                ex.explanation?.let { ExplanationRow(it.forLanguage(explain)) }
                             }
-                        }.joinToString("\n").ifEmpty { null }
-                        FeedbackPanel(a.outcome.correct, title, detail) {
-                            ex.explanation?.let { ExplanationRow(it.forLanguage(explain)) }
                         }
                         com.polyglot.academy.ui.feature.common.ReportContentButton(lesson.language, "${lesson.id}/${ex.id}", a.promptText.ifBlank { ex.id })
                     }
@@ -348,27 +378,34 @@ private fun SummaryView(lesson: Lesson, sum: Summary, onRetry: () -> Unit, onPra
     val s = LocalStrings.current
     val c = PolyglotTheme.colors
     val pct = (sum.score * 100).toInt()
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        HeroIllustration(HeroKind.SUCCESS, s[K.ILLUSTRATION], size = 120.dp)
-        Text(s[K.SUMMARY_TITLE], style = MaterialTheme.typography.headlineSmall)
-        ProgressRing(sum.score.toFloat(), description = s.f(K.SUMMARY_SCORE_DESC, pct), size = 120.dp, color = if (sum.score >= com.polyglot.academy.core.model.LessonProgress.PASS_THRESHOLD) c.success else c.accent) {
+    val passed = sum.score >= com.polyglot.academy.core.model.LessonProgress.PASS_THRESHOLD
+    // UX-05: the result in a few lines, then one primary action. The details open on demand below it.
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        ProgressRing(sum.score.toFloat(), description = s.f(K.SUMMARY_SCORE_DESC, pct), size = 120.dp, color = if (passed) c.success else c.accent) {
             Text(s.f(K.SUMMARY_SCORE, pct), style = PolyglotTheme.learning.stat)
         }
-        Text(s.f(K.SUMMARY_CORRECT, sum.correct, sum.total), style = MaterialTheme.typography.bodyLarge)
-        Text(s.f(K.SUMMARY_TIME, Labels.clockTime(sum.seconds)), style = MaterialTheme.typography.bodyMedium, color = c.textSecondary)
+        Text(s[K.SUMMARY_TITLE], style = MaterialTheme.typography.headlineSmall)
+        val stats = listOfNotNull(
+            s.f(K.SUMMARY_CORRECT, sum.correct, sum.total).takeIf { sum.total > 0 },
+            s.f(K.SUMMARY_TIME, Labels.clockTime(sum.seconds)),
+            s.plural(K.SUMMARY_NEW_WORDS, sum.newWords).takeIf { sum.newWords > 0 },
+        ).joinToString(" · ")
+        Text(stats, style = MaterialTheme.typography.bodyMedium, color = c.textSecondary, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        Text(if (passed) s[K.SUMMARY_PASSED] else s[K.SUMMARY_NOT_PASSED], style = MaterialTheme.typography.bodySmall, color = c.textSecondary,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        if (sum.total > 0 && sum.mistakes.isEmpty()) StatusChip(StatusKind.SUCCESS, s[K.SUMMARY_NO_MISTAKES])
+        sum.unlocked.forEach { StatusChip(StatusKind.SUCCESS, s.f(K.SUMMARY_UNLOCKED, Labels.achievement(s, it))) }
     }
-    val passed = sum.score >= com.polyglot.academy.core.model.LessonProgress.PASS_THRESHOLD
-    Banner(if (passed) BannerKind.SUCCESS else BannerKind.INFO, if (passed) s[K.SUMMARY_PASSED] else s[K.SUMMARY_NOT_PASSED])
-    if (sum.newWords > 0) PolyCard { Text(s.plural(K.SUMMARY_NEW_WORDS, sum.newWords), style = MaterialTheme.typography.bodyLarge) }
-    sum.unlocked.forEach { Banner(BannerKind.SUCCESS, s.f(K.SUMMARY_UNLOCKED, Labels.achievement(s, it))) }
-    MistakeList(sum, onPractiseMistakes)
-    LessonFeedbackCard(lesson, sum.score)
-    sum.next?.let { next ->
+    val next = sum.next
+    if (next != null) {
         val route = if (WordLessons.isWordLesson(next.id)) Route.LessonPlayer(next.id, restart = true) else Route.LessonOverview(next.id)
         PrimaryButton("${s[K.SUMMARY_NEXT]}: ${s.gloss(next.title)}", { app.nav.replace(route) }, Modifier.fillMaxWidth())
-    }
-    SecondaryButton(s[K.SUMMARY_RETRY], onRetry, Modifier.fillMaxWidth())
-    SecondaryButton(s[K.SUMMARY_HOME], { app.nav.home() }, Modifier.fillMaxWidth())
+    } else PrimaryButton(s[K.SUMMARY_HOME], { app.nav.home() }, Modifier.fillMaxWidth())
+    if (sum.mistakes.isNotEmpty()) SecondaryButton(s.plural(K.SUMMARY_PRACTISE_COUNT, sum.mistakes.size), onPractiseMistakes, Modifier.fillMaxWidth())
+    MistakeList(sum)
+    LessonFeedbackCard(lesson, sum.score)
+    QuietButton(s[K.SUMMARY_RETRY], onRetry)
+    if (next != null) QuietButton(s[K.SUMMARY_HOME], { app.nav.home() })
 }
 
 /** The optional question after a lesson (REC-023): one tap, then an optional note. Stays on the device. */
@@ -400,17 +437,13 @@ private fun LessonFeedbackCard(lesson: Lesson, score: Double) {
     }
 }
 
-/** What went wrong on the first try, each with the learner's answer and the right one, and a button to practise them. */
+/** What went wrong on the first try, each with the learner's answer and the right one, folded until asked for. */
 @Composable
-private fun MistakeList(sum: Summary, onPractise: () -> Unit) {
+private fun MistakeList(sum: Summary) {
     val s = LocalStrings.current
     val c = PolyglotTheme.colors
-    if (sum.total == 0) return
-    if (sum.mistakes.isEmpty()) {
-        Banner(BannerKind.SUCCESS, s[K.SUMMARY_NO_MISTAKES])
-        return
-    }
-    com.polyglot.academy.ui.designsystem.SectionHeader(s.f(K.SUMMARY_MISTAKES, sum.mistakes.size))
+    if (sum.total == 0 || sum.mistakes.isEmpty()) return
+    ExpandableSection(s.f(K.SUMMARY_MISTAKES, sum.mistakes.size), s[K.STATE_OPEN], s[K.STATE_CLOSED]) {
     val big = MaterialTheme.typography.bodyLarge.copy(textDirection = androidx.compose.ui.text.style.TextDirection.Content)
     val small = MaterialTheme.typography.bodyMedium.copy(textDirection = androidx.compose.ui.text.style.TextDirection.Content)
     sum.mistakes.forEach { (ex, a) ->
@@ -421,7 +454,7 @@ private fun MistakeList(sum: Summary, onPractise: () -> Unit) {
             if (expected.isNotBlank()) Text(s.f(K.FEEDBACK_ANSWER_WAS, expected), Modifier.fillMaxWidth(), style = small, color = c.success)
         }
     }
-    PrimaryButton(s[K.SUMMARY_PRACTISE_MISTAKES], onPractise, Modifier.fillMaxWidth())
+    }
 }
 
 /**
