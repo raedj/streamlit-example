@@ -1,8 +1,6 @@
 package com.polyglot.academy.ui.feature.practice
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -77,6 +75,39 @@ import com.polyglot.academy.ui.i18n.LocalStrings
 import com.polyglot.academy.ui.navigation.Route
 import com.polyglot.academy.ui.navigation.Tab
 import kotlinx.coroutines.launch
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
+import com.polyglot.academy.ui.designsystem.BottomActionBar
+import com.polyglot.academy.ui.designsystem.ContentColumn
+import com.polyglot.academy.ui.designsystem.MotionToken
+import com.polyglot.academy.ui.designsystem.STACK_ACTIONS_FONT_SCALE
+import com.polyglot.academy.ui.designsystem.ScreenScaffold
+import com.polyglot.academy.ui.designsystem.StatusKind
+import com.polyglot.academy.ui.designsystem.StickyActions
+import com.polyglot.academy.ui.designsystem.VerdictBar
+import com.polyglot.academy.ui.feature.lesson.ExerciseActionSlot
+import com.polyglot.academy.ui.feature.lesson.LocalExerciseActions
+import com.polyglot.academy.ui.feature.lesson.PinTo
 
 @Composable
 fun PracticeScreen() {
@@ -141,14 +172,65 @@ fun ReviewScreen() {
     val s = LocalStrings.current
     val lang = app.profile.activeLearningLanguage
     val loader = rememberLoader(lang) { app.services.reviews.dueQueue(lang) }
-    ScrollScreen(s[K.REVIEW_TITLE]) {
-        LoadContent(loader) { queue -> ReviewSession(queue, lang) }
+    ReviewScaffold(s[K.REVIEW_TITLE]) { chrome -> LoadContent(loader) { queue -> ReviewSession(queue, lang, chrome) } }
+}
+
+/** A screen of cards answered one by one: progress at the top, the card's actions pinned at the bottom. */
+@Composable
+private fun ReviewScaffold(title: String, content: @Composable ColumnScope.(ReviewChrome) -> Unit) {
+    val app = LocalApp.current
+    val s = LocalStrings.current
+    val chrome = remember { ReviewChrome() }
+    CompositionLocalProvider(LocalExerciseActions provides chrome.exercise) {
+        ScreenScaffold(title, onBack = { app.nav.pop() }, backLabel = s[K.BACK], actions = { chrome.menu.content?.invoke() }, bottomBar = {
+            // The answer's buttons stay under the thumb and above the keyboard, however long the card is (UX-12).
+            Column(Modifier.fillMaxWidth().imePadding()) {
+                val bar = chrome.bar.content
+                val exercise = chrome.exercise.content
+                if (bar != null) bar() else if (exercise != null) BottomActionBar { exercise() }
+            }
+        }) { padding ->
+            Column(Modifier.fillMaxSize().padding(padding)) {
+                chrome.progress?.let { ReviewProgress(it) }
+                Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) {
+                    ContentColumn(padding = PaddingValues(top = 4.dp, bottom = 24.dp)) { content(chrome) }
+                }
+            }
+        }
+    }
+}
+
+/** The fixed parts of the review screen, which the card on show fills in: its actions, its menu and the progress. */
+private class ReviewChrome {
+    val bar = ExerciseActionSlot()
+    val exercise = ExerciseActionSlot()
+    val menu = ExerciseActionSlot()
+    /** The place of the card on show (from 0) and how many there are. */
+    var progress by mutableStateOf<Pair<Int, Int>?>(null)
+}
+
+@Composable
+private fun ReviewProgress(progress: Pair<Int, Int>) {
+    val s = LocalStrings.current
+    val c = PolyglotTheme.colors
+    val (position, total) = progress
+    val left = s.plural(K.REVIEW_DUE_COUNT, total - position)
+    val shown by animateFloatAsState(position.toFloat() / total, PolyglotTheme.motion.tween(MotionToken.MEDIUM), label = "review progress")
+    ContentColumn(padding = PaddingValues(bottom = 8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            LinearProgressIndicator(
+                progress = { shown },
+                modifier = Modifier.weight(1f).height(10.dp).clip(RoundedCornerShape(5.dp)).semantics { contentDescription = left },
+                color = c.primary, trackColor = c.progressTrack, drawStopIndicator = {},
+            )
+            Text("${position + 1}/$total", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = 12.dp))
+        }
     }
 }
 
 /** A word recalled from its meaning. The app checks the answer, so the schedule rests on what the learner produced. */
 @Composable
-private fun WordRecall(card: ReviewCard, lang: LanguageCode, others: List<String>, speaker: com.polyglot.academy.ui.app.Speaker, onDone: (RecallRating) -> Unit) {
+private fun WordRecall(card: ReviewCard, lang: LanguageCode, others: List<String>, speaker: com.polyglot.academy.ui.app.Speaker, chrome: ReviewChrome, onDone: (RecallRating) -> Unit) {
     val app = LocalApp.current
     val s = LocalStrings.current
     val c = PolyglotTheme.colors
@@ -167,17 +249,17 @@ private fun WordRecall(card: ReviewCard, lang: LanguageCode, others: List<String
     }
     val result = check
     if (result == null && !gaveUp) {
-        com.polyglot.academy.ui.feature.lesson.RecallInput(text, { text = it; problem = null }, lang, card.front, others, card.state.itemId,
-            supporting = problem?.let { s[it] }, isError = problem != null)
-        PrimaryButton(s[K.CHECK], {
+        fun submit() {
             val r = com.polyglot.academy.core.learning.AnswerChecker.check(text, card.recallAnswers)
             when (r.verdict) {
                 com.polyglot.academy.core.learning.AnswerVerdict.EMPTY -> problem = K.FEEDBACK_EMPTY
                 com.polyglot.academy.core.learning.AnswerVerdict.WRONG_KEYBOARD -> problem = K.FEEDBACK_KEYBOARD
                 else -> check = r
             }
-        }, Modifier.fillMaxWidth())
-        SecondaryButton(s[K.REVIEW_DONT_KNOW], { gaveUp = true }, Modifier.fillMaxWidth())
+        }
+        com.polyglot.academy.ui.feature.lesson.RecallInput(text, { text = it; problem = null }, lang, card.front, others, card.state.itemId,
+            supporting = problem?.let { s[it] }, isError = problem != null, onSubmit = ::submit)
+        PinTo(chrome.bar) { StickyActions(s[K.CHECK], ::submit, secondary = s[K.REVIEW_DONT_KNOW], onSecondary = { gaveUp = true }) }
         return
     }
     val correct = result?.isCorrect == true
@@ -187,7 +269,12 @@ private fun WordRecall(card: ReviewCard, lang: LanguageCode, others: List<String
         result.verdict == com.polyglot.academy.core.learning.AnswerVerdict.ALMOST -> s[K.FEEDBACK_ALMOST]
         else -> s[K.FEEDBACK_INCORRECT]
     }
-    com.polyglot.academy.ui.designsystem.FeedbackPanel(correct, title, null)
+    val kind = when {
+        result == null -> StatusKind.INFO
+        correct -> StatusKind.SUCCESS
+        result.verdict == com.polyglot.academy.core.learning.AnswerVerdict.ALMOST -> StatusKind.WARNING
+        else -> StatusKind.ERROR
+    }
     PolyCard {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             val front = if (enrollment?.useTraditionalCharacters == true) card.vocabulary?.traditional ?: card.front else card.front
@@ -197,20 +284,23 @@ private fun WordRecall(card: ReviewCard, lang: LanguageCode, others: List<String
             card.example?.let { LearningText(it, lang, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center) }
         }
     }
-    PrimaryButton(s[K.CONTINUE], { onDone(result?.let(com.polyglot.academy.core.learning.Recall::rating) ?: RecallRating.AGAIN) }, Modifier.fillMaxWidth())
     // The checker can wrongly reject a valid answer, and no one else can catch it: the learner can overrule it, and the report keeps a count.
-    if (result != null && !correct) QuietButton(s[K.REVIEW_I_WAS_RIGHT], {
+    val overrule: () -> Unit = {
         scope.launch {
             app.services.contentReports.report(lang, card.state.itemId, "${card.front} ← $text", com.polyglot.academy.core.model.ContentIssue.AMBIGUOUS_ANSWER, "Answer marked wrong; learner says it was right")
             onDone(RecallRating.GOOD)
         }
-    })
+    }
+    PinTo(chrome.bar) {
+        VerdictBar(kind, title, s[K.CONTINUE], { onDone(result?.let(com.polyglot.academy.core.learning.Recall::rating) ?: RecallRating.AGAIN) },
+            secondary = if (result != null && !correct) s[K.REVIEW_I_WAS_RIGHT] else null, onSecondary = overrule, cue = true)
+    }
     com.polyglot.academy.ui.feature.common.ReportContentButton(lang, card.state.itemId, "${card.front} — ${s.gloss(card.back)}")
 }
 
 /** A grammar or sentence item from an earlier lesson, answered again and checked the same way. */
 @Composable
-private fun SentenceReview(card: ReviewCard, exercise: com.polyglot.academy.core.model.Exercise, lang: LanguageCode, speaker: com.polyglot.academy.ui.app.Speaker, onDone: (RecallRating) -> Unit) {
+private fun SentenceReview(card: ReviewCard, exercise: com.polyglot.academy.core.model.Exercise, lang: LanguageCode, speaker: com.polyglot.academy.ui.app.Speaker, chrome: ReviewChrome, onDone: (RecallRating) -> Unit) {
     val app = LocalApp.current
     val s = LocalStrings.current
     var last by remember { mutableStateOf<com.polyglot.academy.ui.feature.lesson.Answer?>(null) }
@@ -219,20 +309,72 @@ private fun SentenceReview(card: ReviewCard, exercise: com.polyglot.academy.core
     com.polyglot.academy.ui.feature.lesson.ExerciseView(exercise, ctx, last != null) { last = it }
     last?.let { a ->
         val outcome = a.outcome
-        com.polyglot.academy.ui.designsystem.FeedbackPanel(outcome.correct, s[if (outcome.correct) K.FEEDBACK_CORRECT else K.FEEDBACK_INCORRECT],
-            outcome.expected.takeIf { it.isNotBlank() && !outcome.correct }?.let { s.f(K.FEEDBACK_ANSWER_WAS, it) }) {
-            exercise.explanation?.let { com.polyglot.academy.ui.feature.lesson.ExplanationRow(it.forLanguage(ctx.explain)) }
+        val explanation = exercise.explanation?.forLanguage(ctx.explain)
+        val why: (@Composable ColumnScope.() -> Unit)? = if (explanation == null) null else { { com.polyglot.academy.ui.feature.lesson.ExplanationRow(explanation) } }
+        PinTo(chrome.bar) {
+            VerdictBar(if (outcome.correct) StatusKind.SUCCESS else StatusKind.ERROR, s[if (outcome.correct) K.FEEDBACK_CORRECT else K.FEEDBACK_INCORRECT], s[K.CONTINUE], {
+                onDone(outcome.note?.let(com.polyglot.academy.core.learning.Recall::rating) ?: if (outcome.correct) RecallRating.GOOD else RecallRating.AGAIN)
+            }, detail = outcome.expected.takeIf { it.isNotBlank() && !outcome.correct }?.let { s.f(K.FEEDBACK_ANSWER_WAS, it) },
+                whyLabel = s[K.EXPLANATION], why = why, openLabel = s[K.STATE_OPEN], closedLabel = s[K.STATE_CLOSED], cue = true)
         }
-        PrimaryButton(s[K.CONTINUE], {
-            onDone(outcome.note?.let(com.polyglot.academy.core.learning.Recall::rating) ?: if (outcome.correct) RecallRating.GOOD else RecallRating.AGAIN)
-        }, Modifier.fillMaxWidth())
         com.polyglot.academy.ui.feature.common.ReportContentButton(lang, exercise.id, a.promptText.ifBlank { exercise.id })
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+/** How the learner rates a saved phrase: four buttons in a row, or two by two on a narrow phone or with large text. */
 @Composable
-private fun ReviewSession(queue: List<ReviewCard>, lang: LanguageCode) {
+private fun RatingBar(card: ReviewCard, onRate: (RecallRating) -> Unit) {
+    val app = LocalApp.current
+    val s = LocalStrings.current
+    val c = PolyglotTheme.colors
+    val preview = remember(card) { app.services.reviews.preview(card) }
+    BottomActionBar {
+        Text(s[K.REVIEW_RATE], style = MaterialTheme.typography.titleSmall)
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val perRow = if (maxWidth < 400.dp || LocalDensity.current.fontScale >= STACK_ACTIONS_FONT_SCALE) 2 else 4
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                RecallRating.entries.chunked(perRow).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        row.forEach { r ->
+                            val label = s[K.valueOf("RATING_${r.name}")]
+                            val interval = Labels.duration(s, preview.getValue(r))
+                            val color = when (r) { RecallRating.AGAIN -> c.error; RecallRating.HARD -> c.warning; RecallRating.GOOD -> c.primary; RecallRating.EASY -> c.success }
+                            Button(
+                                onClick = { onRate(r) },
+                                modifier = Modifier.weight(1f).heightIn(min = 56.dp).semantics { contentDescription = s.f(K.RATING_DESC, label, interval) },
+                                colors = ButtonDefaults.buttonColors(containerColor = color.copy(alpha = 0.15f), contentColor = c.textPrimary),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                            ) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text(label, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
+                                    Text(interval, style = MaterialTheme.typography.labelSmall, color = c.textSecondary, textAlign = TextAlign.Center)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** What the learner can do with the card besides answering it: let it wait, or take it out of the reviews. */
+@Composable
+private fun ReviewMenu(onPostpone: (Int) -> Unit, onRemove: () -> Unit) {
+    val s = LocalStrings.current
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }) { Icon(Icons.Filled.MoreVert, s[K.REVIEW_OPTIONS]) }
+        DropdownMenu(open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(text = { Text(s[K.REVIEW_POSTPONE_DAY]) }, onClick = { open = false; onPostpone(1) })
+            DropdownMenuItem(text = { Text(s[K.REVIEW_POSTPONE_WEEK]) }, onClick = { open = false; onPostpone(7) })
+            DropdownMenuItem(text = { Text(s[K.REVIEW_REMOVE], color = PolyglotTheme.colors.error) }, onClick = { open = false; onRemove() })
+        }
+    }
+}
+
+@Composable
+private fun ReviewSession(queue: List<ReviewCard>, lang: LanguageCode, chrome: ReviewChrome) {
     val app = LocalApp.current
     val s = LocalStrings.current
     val c = PolyglotTheme.colors
@@ -259,7 +401,8 @@ private fun ReviewSession(queue: List<ReviewCard>, lang: LanguageCode) {
         return
     }
     val card = cards[position]
-    Text(s.plural(K.REVIEW_DUE_COUNT, cards.size - position), style = MaterialTheme.typography.labelLarge, color = c.textSecondary)
+    val total = cards.size
+    DisposableEffect(position, total) { chrome.progress = position to total; onDispose { chrome.progress = null } }
     if (card.state.isLeech) Banner(BannerKind.INFO, s[K.REVIEW_LEECH])
     fun finish(r: RecallRating) {
         scope.launch {
@@ -274,10 +417,10 @@ private fun ReviewSession(queue: List<ReviewCard>, lang: LanguageCode) {
         }
     }
     val exercise = card.exercise
-    if (exercise != null) androidx.compose.runtime.key(position) { SentenceReview(card, exercise, lang, speaker, ::finish) }
+    if (exercise != null) androidx.compose.runtime.key(position) { SentenceReview(card, exercise, lang, speaker, chrome, ::finish) }
     else if (card.recallAnswers.isNotEmpty()) {
         val others = remember(cards) { cards.map { it.front }.filter { it.isNotBlank() } }
-        androidx.compose.runtime.key(position) { WordRecall(card, lang, others, speaker, ::finish) }
+        androidx.compose.runtime.key(position) { WordRecall(card, lang, others, speaker, chrome, ::finish) }
     }
     else { PolyCard(Modifier.heightIn(min = 240.dp)) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -292,40 +435,19 @@ private fun ReviewSession(queue: List<ReviewCard>, lang: LanguageCode) {
         }
     }
     if (revealed) com.polyglot.academy.ui.feature.common.ReportContentButton(lang, card.state.itemId, "${card.front} — ${s.gloss(card.back)}")
-    if (!revealed) PrimaryButton(s[K.REVIEW_SHOW], { revealed = true }, Modifier.fillMaxWidth())
-    else {
-        Text(s[K.REVIEW_RATE], style = MaterialTheme.typography.titleSmall)
-        val preview = remember(card) { app.services.reviews.preview(card) }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            RecallRating.entries.forEach { r ->
-                val label = s[K.valueOf("RATING_${r.name}")]
-                val interval = Labels.duration(s, preview.getValue(r))
-                val color = when (r) { RecallRating.AGAIN -> c.error; RecallRating.HARD -> c.warning; RecallRating.GOOD -> c.primary; RecallRating.EASY -> c.success }
-                Button(
-                    onClick = { finish(r) },
-                    modifier = Modifier.weight(1f).heightIn(min = 64.dp).semantics { contentDescription = s.f(K.RATING_DESC, label, interval) },
-                    colors = ButtonDefaults.buttonColors(containerColor = color.copy(alpha = 0.15f), contentColor = c.textPrimary),
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(label, style = MaterialTheme.typography.labelLarge)
-                        Text(interval, style = MaterialTheme.typography.labelSmall, color = c.textSecondary)
-                    }
-                }
-            }
-        }
-    } }
+    PinTo(chrome.bar) { if (!revealed) StickyActions(s[K.REVIEW_SHOW], { revealed = true }) else RatingBar(card, ::finish) }
+    }
     // The learner decides: an item can wait a day or a week, or leave the reviews altogether.
     var confirmRemove by remember(card) { mutableStateOf(false) }
     fun skip() { position++; revealed = false; shownAt = app.services.clock.nowMillis() }
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        QuietButton(s[K.REVIEW_POSTPONE_DAY], { scope.launch { app.services.reviews.postpone(card.state.itemId, 1); skip() } })
-        QuietButton(s[K.REVIEW_POSTPONE_WEEK], { scope.launch { app.services.reviews.postpone(card.state.itemId, 7); skip() } })
-        QuietButton(s[K.REVIEW_REMOVE], { confirmRemove = true }, color = c.error)
+    PinTo(chrome.menu) {
+        ReviewMenu(onPostpone = { days -> scope.launch { app.services.reviews.postpone(card.state.itemId, days); skip() } }, onRemove = { confirmRemove = true })
     }
     if (confirmRemove) ConfirmDialog(s[K.REVIEW_REMOVE_TITLE], s[K.REVIEW_REMOVE_BODY], s[K.REVIEW_REMOVE], s[K.CANCEL],
         onConfirm = { confirmRemove = false; scope.launch { app.services.reviews.remove(card.state.itemId); skip() } },
         onDismiss = { confirmRemove = false }, destructive = true)
-    Text(s[K.REVIEW_HOW], style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
+    // Said once, on the first card of the session.
+    if (position == 0) Text(s[K.REVIEW_HOW], style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
 }
 
 @Composable
@@ -371,13 +493,11 @@ fun RetentionCheckScreen() {
     val s = LocalStrings.current
     val lang = app.profile.activeLearningLanguage
     val loader = rememberLoader(lang) { app.services.retention.build(lang) }
-    ScrollScreen(s[K.RETCHECK_SCREEN_TITLE]) {
-        LoadContent(loader) { items -> RetentionSession(items, lang) }
-    }
+    ReviewScaffold(s[K.RETCHECK_SCREEN_TITLE]) { chrome -> LoadContent(loader) { items -> RetentionSession(items, lang, chrome) } }
 }
 
 @Composable
-private fun RetentionSession(items: List<com.polyglot.academy.core.service.RetentionCard>, lang: LanguageCode) {
+private fun RetentionSession(items: List<com.polyglot.academy.core.service.RetentionCard>, lang: LanguageCode, chrome: ReviewChrome) {
     val app = LocalApp.current
     val s = LocalStrings.current
     val c = PolyglotTheme.colors
@@ -400,7 +520,7 @@ private fun RetentionSession(items: List<com.polyglot.academy.core.service.Reten
     Text(s.f(K.RETCHECK_PROGRESS, position + 1, items.size), style = MaterialTheme.typography.labelLarge, color = c.textSecondary)
     val others = remember(items) { items.map { it.card.front }.filter { it.isNotBlank() } }
     androidx.compose.runtime.key(position) {
-        WordRecall(item.card, lang, others, speaker) { r ->
+        WordRecall(item.card, lang, others, speaker, chrome) { r ->
             scope.launch {
                 app.services.retention.answer(item, r, app.services.clock.nowMillis() - shownAt)
                 if (r != RecallRating.AGAIN) remembered++

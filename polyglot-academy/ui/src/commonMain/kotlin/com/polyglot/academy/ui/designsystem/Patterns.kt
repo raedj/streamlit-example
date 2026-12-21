@@ -34,6 +34,9 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -88,6 +91,7 @@ fun VerdictBar(
     AnimatedVisibility(visible, enter = fadeIn(motion.tween(MotionToken.SHORT)) + slideInVertically(motion.tween(MotionToken.MEDIUM)) { it / 2 }) {
         Column(
             modifier.fillMaxWidth().background(container).border(1.dp, edge).navigationBarsPadding()
+                .wrapContentWidth().widthIn(max = PolyglotTheme.spacing.maxContentWidth)
                 .padding(horizontal = PolyglotTheme.spacing.gutter, vertical = PolyglotTheme.spacing.md),
             verticalArrangement = Arrangement.spacedBy(PolyglotTheme.spacing.sm),
         ) {
@@ -112,10 +116,7 @@ fun VerdictBar(
                 Column(Modifier.fillMaxWidth().heightIn(max = 220.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(PolyglotTheme.spacing.xs), content = why)
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(PolyglotTheme.spacing.sm)) {
-                if (secondary != null && onSecondary != null) SecondaryButton(secondary, onSecondary, Modifier.weight(1f))
-                PrimaryButton(nextLabel, onNext, Modifier.weight(if (secondary != null && onSecondary != null) 2f else 1f))
-            }
+            ActionPair(nextLabel, onNext, secondary, onSecondary, primaryWeight = 2f)
         }
     }
 }
@@ -160,16 +161,37 @@ fun StickyActions(
     secondary: String? = null,
     onSecondary: (() -> Unit)? = null,
 ) {
-    val c = PolyglotTheme.colors
-    Column(modifier.fillMaxWidth().background(c.surface)) {
+    BottomActionBar(modifier) { ActionPair(primary, onPrimary, secondary, onSecondary, primaryEnabled = primaryEnabled) }
+}
+
+/** The surface pinned to the bottom edge that holds a screen's actions, at a readable width on wide windows. */
+@Composable
+fun BottomActionBar(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Column(modifier.fillMaxWidth().background(PolyglotTheme.colors.surface)) {
         Divider()
-        Row(
-            Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = PolyglotTheme.spacing.gutter, vertical = PolyglotTheme.spacing.sm),
-            horizontalArrangement = Arrangement.spacedBy(PolyglotTheme.spacing.sm), verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (secondary != null && onSecondary != null) SecondaryButton(secondary, onSecondary, Modifier.weight(1f))
-            PrimaryButton(primary, onPrimary, Modifier.weight(1f), enabled = primaryEnabled)
-        }
+        Column(
+            Modifier.fillMaxWidth().navigationBarsPadding().wrapContentWidth().widthIn(max = PolyglotTheme.spacing.maxContentWidth)
+                .padding(horizontal = PolyglotTheme.spacing.gutter, vertical = PolyglotTheme.spacing.sm),
+            verticalArrangement = Arrangement.spacedBy(PolyglotTheme.spacing.sm), content = content,
+        )
+    }
+}
+
+/** From this text size on, buttons that share a row are stacked instead, so their words are not broken. */
+const val STACK_ACTIONS_FONT_SCALE = 1.5f
+
+@Composable
+private fun ActionPair(
+    primary: String, onPrimary: () -> Unit, secondary: String?, onSecondary: (() -> Unit)?,
+    primaryWeight: Float = 1f, primaryEnabled: Boolean = true,
+) {
+    if (secondary == null || onSecondary == null) PrimaryButton(primary, onPrimary, Modifier.fillMaxWidth(), enabled = primaryEnabled)
+    else if (LocalDensity.current.fontScale >= STACK_ACTIONS_FONT_SCALE) {
+        PrimaryButton(primary, onPrimary, Modifier.fillMaxWidth(), enabled = primaryEnabled)
+        SecondaryButton(secondary, onSecondary, Modifier.fillMaxWidth())
+    } else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(PolyglotTheme.spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+        SecondaryButton(secondary, onSecondary, Modifier.weight(1f))
+        PrimaryButton(primary, onPrimary, Modifier.weight(primaryWeight), enabled = primaryEnabled)
     }
 }
 

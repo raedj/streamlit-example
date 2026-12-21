@@ -59,7 +59,7 @@ object TutorRoster {
     val tutors: List<TutorPersona> = listOf(
         TutorPersona(
             id = "emma", name = "Emma", languages = setOf(LanguageCode.ENGLISH),
-            tagline = Gloss("Supportive English conversation coach", "مدرّبة محادثة إنجليزية داعمة"),
+            tagline = Gloss("Supportive English conversation coach", "معلّمة محادثة إنجليزية داعمة"),
             bio = Gloss("Emma keeps conversations flowing and corrects gently by rephrasing what you meant.",
                 "تحافظ إيما على سلاسة المحادثة وتصحّح بلطف بإعادة صياغة ما قصدته."),
             style = TeachingStyle.SUPPORTIVE, correction = CorrectionStrategy.RECAST,
@@ -72,7 +72,7 @@ object TutorRoster {
         ),
         TutorPersona(
             id = "oliver", name = "Oliver", languages = setOf(LanguageCode.ENGLISH),
-            tagline = Gloss("Structured English grammar coach", "مدرّب قواعد إنجليزية منهجي"),
+            tagline = Gloss("Structured English grammar coach", "معلّم قواعد إنجليزية منهجي"),
             bio = Gloss("Oliver explains why something is wrong and gives you a pattern to remember.",
                 "يشرح أوليفر سبب الخطأ ويعطيك نمطًا تتذكره."),
             style = TeachingStyle.STRUCTURED, correction = CorrectionStrategy.EXPLICIT_WITH_RULE,
@@ -99,7 +99,7 @@ object TutorRoster {
         // Malay had no tutor of its own, so a beginner got Alex (role-play, no native-language help) by default.
         TutorPersona(
             id = "aisyah", name = "Aisyah", languages = setOf(LanguageCode.MALAY),
-            tagline = Gloss("Supportive Malay conversation coach", "مدرّبة محادثة ملايوية داعمة"),
+            tagline = Gloss("Supportive Malay conversation coach", "معلّمة محادثة ملايوية داعمة"),
             bio = Gloss("Aisyah practises everyday Malay with you in short, simple sentences and notes when a word is formal or casual.",
                 "تتدرّب عائشة معك على الملايوية اليومية بجمل قصيرة وبسيطة، وتنبّه إن كانت الكلمة رسمية أو عامية."),
             style = TeachingStyle.SUPPORTIVE, correction = CorrectionStrategy.RECAST,

@@ -143,6 +143,12 @@ val LocalExerciseActions = staticCompositionLocalOf<ExerciseActionSlot?> { null 
 private fun ExerciseActions(content: @Composable () -> Unit) {
     val slot = LocalExerciseActions.current
     if (slot == null) { content(); return }
+    PinTo(slot, content)
+}
+
+/** Shows [content] where the screen draws [slot], for as long as this call stays in the composition. */
+@Composable
+internal fun PinTo(slot: ExerciseActionSlot, content: @Composable () -> Unit) {
     val latest by rememberUpdatedState(content)
     DisposableEffect(slot) {
         val pinned: @Composable () -> Unit = { latest() }

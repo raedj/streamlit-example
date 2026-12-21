@@ -269,6 +269,67 @@ class UiFlowTest {
         assertEquals(0, runBlocking { app.store.states(LanguageCode.ENGLISH).first().single().totalReviews })
     }
 
+    private fun androidx.compose.ui.test.ComposeUiTest.assertPinned(text: String) {
+        var node: androidx.compose.ui.semantics.SemanticsNode? = onNodeWithText(text).fetchSemanticsNode()
+        while (node != null) {
+            assertTrue(androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange !in node.config, "$text scrolls with the card")
+            node = node.parent
+        }
+    }
+
+    private fun androidx.compose.ui.test.ComposeUiTest.reviewOnASmallPhone(app: TestApp, fontScale: Float) = setContent {
+        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(1f, fontScale)) {
+            com.polyglot.academy.ui.app.PolyglotApp(app.services, com.polyglot.academy.ui.app.NoopPlatformUi, listOf(Route.TabRoot(Tab.PRACTICE), Route.Review))
+        }
+    }
+
+    /** UX-12: a saved phrase is rated by the learner; at double text on 360 dp no rating word is broken and all four are on screen. */
+    @Test fun theFourRatingsFitASmallPhoneAtDoubleText() = runDesktopComposeUiTest(360, 640) {
+        val app = TestApp(); app.profile()
+        runBlocking {
+            app.store.savePhrase(com.polyglot.academy.core.model.SavedPhrase("phrase_1", LanguageCode.ENGLISH, "See you later", "أراك لاحقًا", null, null, TEST_NOW))
+            app.services.reviews.addToReview(LanguageCode.ENGLISH, "phrase_1")
+        }
+        reviewOnASmallPhone(app, 2f)
+        waitForText("Show answer")
+        onNodeWithText("Show answer").performClick()
+        waitForText("Again")
+        listOf("Again", "Hard", "Good", "Easy").forEach { label ->
+            val node = onNodeWithText(label, useUnmergedTree = true).fetchSemanticsNode()
+            val layout = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+            node.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action!!(layout)
+            val needs = layout.first().multiParagraph.intrinsics.maxIntrinsicWidth
+            assertTrue(needs <= layout.first().layoutInput.constraints.maxWidth, "$label needs $needs but has ${layout.first().layoutInput.constraints.maxWidth}")
+            val box = onNodeWithText(label, useUnmergedTree = true).getUnclippedBoundsInRoot()
+            assertTrue(box.bottom <= androidx.compose.ui.unit.Dp(640f), "$label at $box")
+        }
+        onNodeWithText("Good").performClick()
+        waitForText("Session complete")
+    }
+
+    /** UX-12: the answer's buttons are pinned, and the rarer actions wait in the menu. */
+    @Test fun theReviewKeepsItsActionsPinnedAndTheRestInTheMenu() = runDesktopComposeUiTest(360, 640) {
+        val app = TestApp(); app.profile()
+        runBlocking { app.services.study.introduceVocabulary(LanguageCode.ENGLISH, listOf("en_hello", "en_goodbye")) }
+        reviewOnASmallPhone(app, 1.3f)
+        waitForText("How do you say this?")
+        assertPinned("Check"); assertPinned("I don't remember")
+        assertTrue(onAllNodesWithText("Remove from reviews").fetchSemanticsNodes().isEmpty(), "removing is not one tap away")
+        onNodeWithText("1/2").assertExists()
+        onNodeWithText("I don't remember").performClick()
+        waitForText("Here it is")
+        assertPinned("Here it is"); assertPinned("Continue")
+        onNodeWithText("Continue").performClick()
+        waitForText("2/3") // a forgotten card comes back at the end of the session
+        onNodeWithContentDescription("More options for this card").performClick()
+        onNodeWithText("Remove from reviews").performClick()
+        waitForText("Remove this item from your reviews?")
+        onNodeWithText("Cancel").performClick()
+        onNodeWithContentDescription("More options for this card").performClick()
+        onNodeWithText("Later: tomorrow").performClick()
+        waitForText("3/3")
+    }
+
     @Test fun lessonRecallCanBeBuiltFromTiles() = runDesktopComposeUiTest(800, 1700) {
         val app = TestApp(); app.profile()
         val lesson = com.polyglot.academy.core.content.Curriculum.of(LanguageCode.ENGLISH).lessonsById.getValue("en_l_greetings")
@@ -454,9 +515,9 @@ class UiFlowTest {
         onNodeWithText("Start the check").performScrollTo().performClick()
         repeat(5) { i ->
             waitForText("Word ${i + 1} of 5")
-            onNodeWithText("I don't remember").performScrollTo().performClick()
+            onNodeWithText("I don't remember").performClick()
             waitForText("Here it is")
-            onNodeWithText("Continue").performScrollTo().performClick()
+            onNodeWithText("Continue").performClick()
         }
         waitForText("You remembered 0 of 5")
         val checks = runBlocking { app.store.currentProfile().retentionChecks }
@@ -929,7 +990,7 @@ class UiFlowTest {
         waitForText("Character 1 of", substring = true)
         // No missed characters yet, so that set is not offered.
         assertTrue(onAllNodesWithText("To practise again", substring = true).fetchSemanticsNodes().isEmpty())
-        onNodeWithText("Level 3").performClick()
+        onNodeWithText("Word list 3").performClick()
         waitUntil(timeoutMillis = 10_000) { runBlocking { app.store.currentSettings().writingPractice.set == 3 } }
         waitForText("Character 1 of", substring = true)
         onNodeWithText("Next").performScrollTo().performClick()

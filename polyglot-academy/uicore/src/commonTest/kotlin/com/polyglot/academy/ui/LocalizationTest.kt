@@ -48,6 +48,19 @@ class LocalizationTest {
         }
     }
 
+    /** UX-03: one word per idea. A level is a CEFR level; word lists are lists, points have ranks, and a tutor is «معلّم». */
+    @Test fun levelMeansOnlyTheCefrLevelAndTheTutorHasOneName() {
+        val trainer = K.entries.filter { "مدرّب" in arTable.getValue(it) || "مدرب" in arTable.getValue(it) }
+        assertTrue(trainer.isEmpty(), "use معلّم (or تمرين for a tool): $trainer")
+        val notLevels = K.entries.filter { k ->
+            listOf("GAME_", "QUEST_", "WORDLEVEL", "WORDTEST_", "WORD_RANK", "HOME_WORDS_", "DRILL_", "LOOKUP_LEVEL", "PRACTICE_WORDLISTS", "SESSION_WORD_TEST").any { k.name.startsWith(it) }
+        }
+        assertTrue(notLevels.size > 30)
+        val ar = notLevels.filter { "مستوى" in arTable.getValue(it) || "مستويات" in arTable.getValue(it) }
+        val en = notLevels.filter { Regex("\\blevels?\\b", RegexOption.IGNORE_CASE).containsMatchIn(enTable.getValue(it)) }
+        assertTrue(ar.isEmpty() && en.isEmpty(), "Arabic: $ar, English: $en")
+    }
+
     @Test fun placeholdersMatchBetweenLanguages() {
         K.entries.forEach { k ->
             val e = Localizer.placeholder.findAll(enTable.getValue(k)).map { it.value }.toSet()

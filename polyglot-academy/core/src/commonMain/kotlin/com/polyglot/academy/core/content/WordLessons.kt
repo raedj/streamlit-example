@@ -95,7 +95,7 @@ object WordLessons {
         val range = ranks(level, number)
         return Lesson(
             id = id, language = lang, level = WordLevels.cefr(level), unitId = "wordlist_${lang.tag}_$level",
-            title = Gloss("Level $level · words ${range.first}–${range.last}", "المستوى $level · الكلمات ⁦${range.first}–${range.last}⁩"),
+            title = Gloss("Word list $level · words ${range.first}–${range.last}", "قائمة الكلمات $level · الكلمات ⁦${range.first}–${range.last}⁩"),
             summary = Gloss(
                 words.joinToString(", ") { it.term },
                 words.joinToString("، ") { it.term },
