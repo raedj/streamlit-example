@@ -238,7 +238,7 @@ internal fun WritingPad(ch: Char, expectedStrokes: Int, traditional: Boolean, sh
         showDemo = true
         scope.launch {
             if (reduced) demo.snapTo(medians.size.toFloat())
-            else { demo.snapTo(0f); demo.animateTo(medians.size.toFloat(), androidx.compose.animation.core.tween(medians.size * STROKE_MILLIS, easing = androidx.compose.animation.core.LinearEasing)) }
+            else { demo.snapTo(0f); demo.animateTo(medians.size.toFloat(), com.polyglot.academy.ui.designsystem.MotionPrefs(reduced).linear(medians.size * STROKE_MILLIS)) }
         }
     }, Modifier.fillMaxWidth())
 

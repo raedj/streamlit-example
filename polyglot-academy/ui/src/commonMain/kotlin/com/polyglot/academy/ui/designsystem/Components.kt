@@ -287,8 +287,9 @@ fun ProgressRing(
     // Fills from zero when it appears, then follows later changes (MOT-01: it used to start full).
     val target = progress.coerceIn(0f, 1f)
     val fill = remember { Animatable(0f) }
-    val fillMillis = PolyglotTheme.motion.duration(700)
-    LaunchedEffect(target, fillMillis) { if (fillMillis == 0) fill.snapTo(target) else fill.animateTo(target, tween(fillMillis)) }
+    val fillMillis = PolyglotTheme.motion.duration(MotionToken.LONG)
+    val fillSpec = PolyglotTheme.motion.gentleSpring<Float>()
+    LaunchedEffect(target, fillMillis) { if (fillMillis == 0) fill.snapTo(target) else fill.animateTo(target, fillSpec) }
     Box(
         modifier.size(size).semantics { contentDescription = description; progressBarRangeInfo = ProgressBarRangeInfo(progress.coerceIn(0f, 1f), 0f..1f) },
         contentAlignment = Alignment.Center,
@@ -535,7 +536,7 @@ fun LoadingPlaceholder(label: String, modifier: Modifier = Modifier, rows: Int =
     val reduced = PolyglotTheme.motion.reduced
     val alpha = if (reduced) 0.6f else {
         val t = rememberInfiniteTransition()
-        t.animateFloat(0.35f, 0.8f, infiniteRepeatable(tween(900), RepeatMode.Reverse)).value
+        t.animateFloat(0.35f, 0.8f, PolyglotTheme.motion.loop(MotionLoops.SHIMMER)).value
     }
     Column(modifier.fillMaxWidth().semantics { contentDescription = label; liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         repeat(rows) { i ->
@@ -593,7 +594,7 @@ fun MicButton(state: MicVisualState, label: String, stateLabel: String, onClick:
     val c = PolyglotTheme.colors
     val listening = state == MicVisualState.LISTENING
     val pulse = if (listening && !PolyglotTheme.motion.reduced) {
-        rememberInfiniteTransition().animateFloat(1f, 1.18f, infiniteRepeatable(tween(700), RepeatMode.Reverse)).value
+        rememberInfiniteTransition().animateFloat(1f, 1.18f, PolyglotTheme.motion.loop(MotionLoops.MIC_PULSE)).value
     } else 1f
     val bg = when (state) {
         MicVisualState.LISTENING -> c.error
@@ -661,10 +662,10 @@ fun FeedbackPanel(correct: Boolean, title: String, detail: String?, modifier: Mo
             cues.playSound(correct)
         }
         if (motion.reduced) return@LaunchedEffect
-        launch { pop.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.45f, stiffness = 500f)) }
-        if (!correct) for (x in listOf(10f, -8f, 6f, -4f, 0f)) shake.animateTo(x, tween(45))
+        launch { pop.animateTo(1f, motion.bouncySpring()) }
+        if (!correct) for (x in listOf(10f, -8f, 6f, -4f, 0f)) shake.animateTo(x, motion.linear(MotionLoops.SHAKE_STEP))
     }
-    AnimatedVisibility(visible, enter = fadeIn(tween(motion.duration(200))) + androidx.compose.animation.slideInVertically(tween(motion.duration(260))) { it / 3 }, exit = fadeOut()) {
+    AnimatedVisibility(visible, enter = fadeIn(motion.tween(MotionToken.SHORT)) + androidx.compose.animation.slideInVertically(motion.tween(MotionToken.MEDIUM)) { it / 3 }, exit = fadeOut(motion.tween(MotionToken.MICRO))) {
         Column(
             modifier.fillMaxWidth().graphicsLayer { translationX = shake.value * density }
                 .clip(RoundedCornerShape(PolyglotTheme.radii.lg)).background(if (correct) c.successContainer else c.errorContainer)

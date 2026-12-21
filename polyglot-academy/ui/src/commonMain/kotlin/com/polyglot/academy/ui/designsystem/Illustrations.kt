@@ -90,8 +90,8 @@ fun TutorAvatar(
 ) {
     val reduced = PolyglotTheme.motion.reduced
     val animate = !reduced && state != AvatarState.IDLE
-    val t = if (animate) rememberInfiniteTransition().animateFloat(0f, 1f, infiniteRepeatable(tween(if (state == AvatarState.SPEAKING) 260 else 900), RepeatMode.Reverse)).value else 0f
-    val phase = if (!reduced && lively) rememberInfiniteTransition().animateFloat(0f, 1f, infiniteRepeatable(tween(if (state == AvatarState.IDLE) 4200 else 2400, easing = LinearEasing))).value else 0f
+    val t = if (animate) rememberInfiniteTransition().animateFloat(0f, 1f, PolyglotTheme.motion.loop(if (state == AvatarState.SPEAKING) MotionLoops.AVATAR_TALK else MotionLoops.AVATAR_LISTEN)).value else 0f
+    val phase = if (!reduced && lively) rememberInfiniteTransition().animateFloat(0f, 1f, PolyglotTheme.motion.loop(if (state == AvatarState.IDLE) MotionLoops.AVATAR_DRIFT_IDLE else MotionLoops.AVATAR_DRIFT, linear = true, reverse = false)).value else 0f
     val pose = AvatarMotion.pose(state == AvatarState.LISTENING, state == AvatarState.SPEAKING, phase)
     var blink by remember { mutableStateOf(false) }
     LaunchedEffect(reduced, lively) {
@@ -100,15 +100,16 @@ fun TutorAvatar(
     }
     // Step through the current word's mouth shapes once, at roughly speaking pace.
     val wordPhase = remember(speakingWord) { Animatable(0f) }
+    val motion = PolyglotTheme.motion
     LaunchedEffect(speakingWord) {
         val steps = speakingWord?.let { Visemes.shapes(it, language).size } ?: 0
-        if (steps > 0 && !reduced) wordPhase.animateTo(1f, tween(maxOf(200, steps * 95), easing = LinearEasing))
+        if (steps > 0 && !reduced) wordPhase.animateTo(1f, motion.linear(maxOf(MotionLoops.MOUTH_MIN, steps * MotionLoops.MOUTH_STEP)))
     }
     // Audio-driven mouth: smoothed so it opens quickly and closes gently.
     val levelAnim = remember { Animatable(0f) }
     LaunchedEffect(mouthLevel, state) {
         val target = if (state == AvatarState.SPEAKING && mouthLevel != null && !reduced) AvatarMotion.mouthOpening(mouthLevel) else 0f
-        levelAnim.animateTo(target, tween(if (target > levelAnim.value) 60 else 180))
+        levelAnim.animateTo(target, androidx.compose.animation.core.tween(if (target > levelAnim.value) MotionLoops.MOUTH_OPEN else MotionLoops.MOUTH_CLOSE))
     }
     val mouth = if (state == AvatarState.SPEAKING && speakingWord != null && !reduced && mouthLevel == null) Visemes.shapeAt(speakingWord, language, wordPhase.value) else null
     val face = if (state == AvatarState.THINKING) AvatarMood.THINKING else mood

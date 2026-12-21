@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import com.polyglot.academy.core.model.AppSettings
 import com.polyglot.academy.core.model.LearnerProfile
 import com.polyglot.academy.core.service.AppServices
+import com.polyglot.academy.ui.designsystem.MotionToken
 import com.polyglot.academy.ui.designsystem.PolyglotTheme
 import com.polyglot.academy.ui.feature.onboarding.OnboardingFlow
 import com.polyglot.academy.ui.i18n.LocalStrings
@@ -85,7 +86,8 @@ fun PolyglotApp(services: AppServices, platformUi: PlatformUi, initialStack: Lis
 
 @Composable
 private fun MainShell(nav: Navigator) {
-    val reduced = PolyglotTheme.motion.reduced
+    val motion = PolyglotTheme.motion
+    val reduced = motion.reduced
     PlatformBackHandler(enabled = nav.handlesSystemBack) { nav.systemBack() }
     val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
     // The whole stack is the state, so the direction is known: deeper slides in from the reading side,
@@ -97,10 +99,10 @@ private fun MainShell(nav: Navigator) {
             val depth = targetState.size.compareTo(initialState.size)
             val sign = depth * (if (rtl) -1 else 1)
             when {
-                reduced -> ContentTransform(fadeIn(tween(0)), fadeOut(tween(0)))
-                depth == 0 -> fadeIn(tween(200)) togetherWith fadeOut(tween(120))
-                else -> (fadeIn(tween(180)) + slideInHorizontally(tween(220)) { sign * it / 12 }) togetherWith
-                    (fadeOut(tween(120)) + androidx.compose.animation.slideOutHorizontally(tween(220)) { -sign * it / 24 })
+                reduced -> ContentTransform(fadeIn(motion.tween(MotionToken.SHORT)), fadeOut(motion.tween(MotionToken.SHORT)))
+                depth == 0 -> fadeIn(motion.tween(MotionToken.SHORT)) togetherWith fadeOut(motion.tween(MotionToken.MICRO))
+                else -> (fadeIn(motion.tween(MotionToken.SHORT)) + slideInHorizontally(motion.tween(MotionToken.MEDIUM)) { sign * it / 12 }) togetherWith
+                    (fadeOut(motion.tween(MotionToken.MICRO)) + androidx.compose.animation.slideOutHorizontally(motion.tween(MotionToken.MEDIUM)) { -sign * it / 24 })
             }
         },
         label = "route",

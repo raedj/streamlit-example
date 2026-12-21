@@ -108,7 +108,7 @@ fun LettersScreen() {
                 showDemo = true
                 scope.launch {
                     if (reduced) demo.snapTo(model.size.toFloat())
-                    else { demo.snapTo(0f); demo.animateTo(model.size.toFloat(), androidx.compose.animation.core.tween(model.size * STROKE_MILLIS, easing = androidx.compose.animation.core.LinearEasing)) }
+                    else { demo.snapTo(0f); demo.animateTo(model.size.toFloat(), com.polyglot.academy.ui.designsystem.MotionPrefs(reduced).linear(model.size * STROKE_MILLIS)) }
                 }
             }, Modifier.fillMaxWidth())
         }

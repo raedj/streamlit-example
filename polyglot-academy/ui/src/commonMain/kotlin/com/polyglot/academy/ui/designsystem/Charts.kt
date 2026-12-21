@@ -71,8 +71,9 @@ fun BarChart(
     // The bars grow from zero the first time the chart appears (MOT-01: a fixed target of 1f never animated).
     // The value is read only while drawing, so the animation does not recompose the chart.
     val growth = remember { Animatable(0f) }
-    val growMillis = PolyglotTheme.motion.duration(600)
-    LaunchedEffect(Unit) { if (growMillis == 0) growth.snapTo(1f) else growth.animateTo(1f, tween(growMillis)) }
+    val growMillis = PolyglotTheme.motion.duration(MotionToken.LONG)
+    val growSpec = PolyglotTheme.motion.tween<Float>(MotionToken.LONG)
+    LaunchedEffect(Unit) { if (growMillis == 0) growth.snapTo(1f) else growth.animateTo(1f, growSpec) }
     val labelStyle = MaterialTheme.typography.labelSmall.copy(color = c.textSecondary)
     val valueStyle = MaterialTheme.typography.labelSmall.copy(color = c.textPrimary)
     var selected by remember(points) { mutableStateOf<Int?>(null) }

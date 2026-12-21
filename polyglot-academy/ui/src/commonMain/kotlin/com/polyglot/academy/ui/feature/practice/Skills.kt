@@ -416,7 +416,7 @@ fun RelaxScreen() {
                 BreathPhaseKind.EXHALE -> 1f - 0.55f * frame.phaseProgress.toFloat()
                 BreathPhaseKind.HOLD_EMPTY -> 0.45f
             }
-            val scale by animateFloatAsState(if (PolyglotTheme.motion.reduced) 0.75f else target, tween(100))
+            val scale by animateFloatAsState(if (PolyglotTheme.motion.reduced) 0.75f else target, PolyglotTheme.motion.tween(com.polyglot.academy.ui.designsystem.MotionToken.MICRO))
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box(Modifier.size(220.dp), contentAlignment = Alignment.Center) {
                     Canvas(Modifier.size(220.dp)) {

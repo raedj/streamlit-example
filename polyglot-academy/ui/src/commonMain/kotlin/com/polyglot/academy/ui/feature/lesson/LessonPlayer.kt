@@ -256,7 +256,7 @@ private fun LessonPlayer(lesson: Lesson, restart: Boolean, onRetry: () -> Unit) 
                 // The bar grows to the next step instead of jumping; at once with reduced motion.
                 val shown by androidx.compose.animation.core.animateFloatAsState(
                     (index + 1).toFloat() / lesson.exercises.size,
-                    if (PolyglotTheme.motion.reduced) androidx.compose.animation.core.snap() else androidx.compose.animation.core.tween(350), label = "progress")
+                    PolyglotTheme.motion.tween(com.polyglot.academy.ui.designsystem.MotionToken.MEDIUM), label = "progress")
                 LinearProgressIndicator(
                     progress = { shown },
                     modifier = Modifier.weight(1f).height(10.dp).clip(RoundedCornerShape(5.dp)).semantics { contentDescription = desc },
