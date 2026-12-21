@@ -50,6 +50,7 @@ import com.polyglot.academy.ui.designsystem.Banner
 import com.polyglot.academy.ui.designsystem.BannerKind
 import com.polyglot.academy.ui.designsystem.IconBadge
 import com.polyglot.academy.ui.designsystem.LearningText
+import com.polyglot.academy.ui.designsystem.ExpandableSection
 import com.polyglot.academy.ui.designsystem.LevelBadge
 import com.polyglot.academy.ui.designsystem.Pill
 import com.polyglot.academy.ui.designsystem.PolyCard
@@ -71,19 +72,29 @@ fun CoursesScreen(trackId: String?, isTabRoot: Boolean) {
     val s = LocalStrings.current
     val lang = app.profile.activeLearningLanguage
     val curriculum = Curriculum.of(lang)
-    val progress by remember(lang) { app.services.store.lessonProgress(lang) }.collectAsState(emptyMap())
+    val loaded by remember(lang) { app.services.store.lessonProgress(lang) }.collectAsState(null)
+    val progress = loaded.orEmpty()
     val start = app.profile.enrollment(lang)?.startingLevel ?: CefrLevel.A1
     val track = trackId?.let { id -> curriculum.tracks.firstOrNull { it.id == id } }
     ScrollScreen(track?.let { s.gloss(it.title) } ?: s[K.LEARN_TITLE], showBack = !isTabRoot, tab = if (isTabRoot) Tab.LEARN else null) {
         if (track == null) {
             Text("${Labels.language(s, lang)} · ${s[K.LEARN_GENERAL]}", style = MaterialTheme.typography.bodyLarge, color = PolyglotTheme.colors.textSecondary)
-            // AI-written content is labelled as such until native speakers have checked it (docs/CONTENT_SOURCES.md).
-            if (ContentReview.isPreview(lang)) Banner(BannerKind.WARNING, s[K.LEARN_PREVIEW], title = s.f(K.LEARN_PREVIEW_TITLE, Labels.language(s, lang)))
-            else if (ContentReview.isUnreviewed(lang)) Banner(BannerKind.INFO, s.f(K.LEARN_UNREVIEWED, Labels.language(s, lang)), title = s[K.LEARN_UNREVIEWED_TITLE])
-            // A learner placed above the built-in course is told so, instead of finding no next lesson.
-            if (LevelCoverage.isAboveCourse(lang, start)) Banner(BannerKind.INFO,
-                s.f(K.LEVELS_ABOVE, Labels.language(s, lang), LevelCoverage.courseCeiling(lang).label, start.label), title = s[K.LEVELS_ABOVE_TITLE])
-            curriculum.units.filter { it.trackId == CourseUnit.GENERAL_TRACK }.forEach { unit -> UnitCard(unit, curriculum.lessonsById, progress, start, isTrack = false) }
+            CourseNotice(lang, start)
+            // Nothing is sorted before the progress is known, so the units do not jump.
+            val known = loaded
+            if (known != null) {
+                // The unit being studied comes first and open, then what follows; finished units go last (UX-24).
+                val units = curriculum.units.filter { it.trackId == CourseUnit.GENERAL_TRACK }
+                val next = curriculum.sequencer.nextLesson(start, known)
+                val current = units.firstOrNull { u -> next != null && next.id in u.lessonIds }
+                val (done, ahead) = units.filter { it !== current }.partition { u -> u.lessonIds.all { known[it]?.passed == true } }
+                if (next != null) PrimaryButton("${s[K.SUMMARY_NEXT]}: ${s.gloss(next.title)}", { app.nav.push(Route.LessonOverview(next.id)) }, Modifier.fillMaxWidth())
+                (listOfNotNull(current) + ahead + done).forEach { unit ->
+                    androidx.compose.runtime.key(unit.id, unit === current) {
+                        UnitCard(unit, curriculum.lessonsById, known, start, isTrack = false, open = unit === current)
+                    }
+                }
+            }
             SectionHeader(s[K.LEARN_TRACKS])
             if (curriculum.tracks.isEmpty()) Text(s[K.TRACK_EMPTY], color = PolyglotTheme.colors.textSecondary)
             curriculum.tracks.forEach { t ->
@@ -103,7 +114,7 @@ fun CoursesScreen(trackId: String?, isTabRoot: Boolean) {
         } else {
             Text(s.gloss(track.description), style = MaterialTheme.typography.bodyLarge, color = PolyglotTheme.colors.textSecondary)
             track.disclaimer?.let { Banner(BannerKind.INFO, s.gloss(it), title = s[K.TRACK_DISCLAIMER_TITLE]) }
-            curriculum.unitsForTrack(track.id).forEach { unit -> UnitCard(unit, curriculum.lessonsById, progress, start, isTrack = true) }
+            curriculum.unitsForTrack(track.id).forEach { unit -> UnitCard(unit, curriculum.lessonsById, progress, start, isTrack = true, open = true) }
             curriculum.scenariosForTrack(track.id).forEach { sc ->
                 PolyCard(onClick = { app.nav.push(Route.Conversation("daniel".takeIf { track.id == "business" } ?: "alex", sc.id)) }) {
                     Text(s.gloss(sc.title), style = MaterialTheme.typography.titleSmall)
@@ -114,39 +125,63 @@ fun CoursesScreen(trackId: String?, isTabRoot: Boolean) {
     }
 }
 
+/**
+ * One folded notice for everything to know about the course: who wrote it, what it covers and whether it reaches the
+ * learner's level. That it is AI-written and unchecked is in the title, so it is said without opening anything.
+ */
+@Composable
+private fun CourseNotice(lang: com.polyglot.academy.core.model.LanguageCode, start: CefrLevel) {
+    val s = LocalStrings.current
+    val above = LevelCoverage.isAboveCourse(lang, start)
+    val unchecked = ContentReview.isPreview(lang) || ContentReview.isUnreviewed(lang)
+    PolyCard(contentPadding = 12.dp) {
+        // A learner placed above the built-in course is told so at once, instead of finding no next lesson.
+        ExpandableSection(s[if (unchecked) K.LEARN_NOTICE_TITLE else K.LEARN_NOTICE_TITLE_CHECKED], s[K.STATE_OPEN], s[K.STATE_CLOSED], initiallyOpen = above) {
+            val body = MaterialTheme.typography.bodyMedium
+            if (above) {
+                Text(s[K.LEVELS_ABOVE_TITLE], style = MaterialTheme.typography.titleSmall)
+                Text(s.f(K.LEVELS_ABOVE, Labels.language(s, lang), LevelCoverage.courseCeiling(lang).label, start.label), style = body)
+            }
+            if (ContentReview.isPreview(lang)) Text(s[K.LEARN_PREVIEW], style = body)
+            else if (ContentReview.isUnreviewed(lang)) Text(s.f(K.LEARN_UNREVIEWED, Labels.language(s, lang)), style = body)
+            Text(s[K.COURSE_PROMISE], style = body)
+        }
+    }
+}
+
 /** What each CEFR level offers in this language, counted from the built-in content. */
 @Composable
 private fun LevelCoverageSection(lang: com.polyglot.academy.core.model.LanguageCode) {
     val s = LocalStrings.current
     val c = PolyglotTheme.colors
     val offers = remember(lang) { LevelCoverage.of(lang) }
-    SectionHeader(s[K.LEVELS_TITLE])
-    Banner(BannerKind.INFO, s[K.COURSE_PROMISE])
-    Text(s.f(K.LEVELS_INTRO, Labels.language(s, lang)), style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
-    val profile = com.polyglot.academy.ui.app.LocalApp.current.profile
-    val level = profile.enrollment(lang)?.startingLevel ?: com.polyglot.academy.core.model.CefrLevel.A1
-    Text(s.f(K.ONB_PLAN_ESTIMATE, com.polyglot.academy.core.planner.StudyPlanner.estimatedWeeksPerLevel(profile.dailyMinutes, level.ordinal)),
-        style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
-    PolyCard {
-        offers.forEach { o ->
-            Row(verticalAlignment = Alignment.Top) {
-                LevelBadge(o.level, null)
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    if (o.isEmpty) Text(s[K.LEVELS_NONE], style = MaterialTheme.typography.bodyMedium, color = c.textSecondary)
-                    else {
-                        Text(s.f(K.LEVELS_ROW, o.lessons, o.texts, o.grammarTopics, o.speakingMissions), style = MaterialTheme.typography.bodyMedium)
-                        if (o.wordLevels.isNotEmpty()) Text(s.f(K.LEVELS_WORDS, o.wordLevels.joinToString(if (s.isRtl) "، " else ", ")), style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
+    ExpandableSection(s[K.LEVELS_TITLE], s[K.STATE_OPEN], s[K.STATE_CLOSED]) {
+        Text(s.f(K.LEVELS_INTRO, Labels.language(s, lang)), style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
+        val profile = com.polyglot.academy.ui.app.LocalApp.current.profile
+        val level = profile.enrollment(lang)?.startingLevel ?: com.polyglot.academy.core.model.CefrLevel.A1
+        Text(s.f(K.ONB_PLAN_ESTIMATE, com.polyglot.academy.core.planner.StudyPlanner.estimatedWeeksPerLevel(profile.dailyMinutes, level.ordinal)),
+            style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
+        PolyCard {
+            offers.forEach { o ->
+                Row(verticalAlignment = Alignment.Top) {
+                    LevelBadge(o.level, null)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        if (o.isEmpty) Text(s[K.LEVELS_NONE], style = MaterialTheme.typography.bodyMedium, color = c.textSecondary)
+                        else {
+                            Text(s.f(K.LEVELS_ROW, o.lessons, o.texts, o.grammarTopics, o.speakingMissions), style = MaterialTheme.typography.bodyMedium)
+                            if (o.wordLevels.isNotEmpty()) Text(s.f(K.LEVELS_WORDS, o.wordLevels.joinToString(if (s.isRtl) "، " else ", ")), style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
+                        }
                     }
                 }
             }
         }
+        Text(s[K.LEVELS_NOTE], style = MaterialTheme.typography.bodySmall, color = c.textMuted)
     }
-    Text(s[K.LEVELS_NOTE], style = MaterialTheme.typography.bodySmall, color = c.textMuted)
 }
 
 @Composable
-private fun UnitCard(unit: CourseUnit, lessons: Map<String, Lesson>, progress: Map<String, LessonProgress>, start: CefrLevel, isTrack: Boolean) {
+private fun UnitCard(unit: CourseUnit, lessons: Map<String, Lesson>, progress: Map<String, LessonProgress>, start: CefrLevel, isTrack: Boolean, open: Boolean) {
     val app = LocalApp.current
     val s = LocalStrings.current
     val c = PolyglotTheme.colors
@@ -156,13 +191,11 @@ private fun UnitCard(unit: CourseUnit, lessons: Map<String, Lesson>, progress: M
     val statesById = remember(states) { states.associateBy { it.itemId } }
     PolyCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(s.gloss(unit.title), style = MaterialTheme.typography.titleMedium)
-                Text(s.gloss(unit.description), style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
-            }
+            Text(s.f(K.LEARN_UNIT_PROGRESS, unitLessons.count { progress[it.id]?.passed == true }, unitLessons.size), Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = c.textSecondary)
             LevelBadge(unit.level, null)
         }
-        Text(s.f(K.LEARN_UNIT_PROGRESS, unitLessons.count { progress[it.id]?.passed == true }, unitLessons.size), style = MaterialTheme.typography.labelMedium, color = c.textSecondary)
+        ExpandableSection(s.gloss(unit.title), s[K.STATE_OPEN], s[K.STATE_CLOSED], initiallyOpen = open) {
+        Text(s.gloss(unit.description), style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
         unitLessons.forEach { lesson ->
             val p = progress[lesson.id]
             val unlocked = isTrack || sequencer.isUnlocked(lesson, start, progress)
@@ -188,6 +221,7 @@ private fun UnitCard(unit: CourseUnit, lessons: Map<String, Lesson>, progress: M
                     )
                 }
             }
+        }
         }
     }
 }

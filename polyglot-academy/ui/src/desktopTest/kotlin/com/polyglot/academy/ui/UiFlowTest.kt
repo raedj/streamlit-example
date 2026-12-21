@@ -228,14 +228,58 @@ class UiFlowTest {
         waitForText("Ordering at a café", substring = true)
     }
 
-    @Test fun practiceShowsTheMainPlacesAndSkillDrillsAndTheRestUnderMore() = runDesktopComposeUiTest(800, 1700) {
+    /** UX-11: at most seven cards on the tab (the reviews and six skills), and every exercise is one of them or one tap inside. */
+    @Test fun practiceIsGroupedBySkill() = runDesktopComposeUiTest(800, 1700) {
         val app = TestApp(); app.profile()
         setContent { AppUnderTest(app, listOf(Route.TabRoot(Tab.PRACTICE))) }
         waitForText("Review what you learned")
-        assertTrue(onAllNodesWithText("Grammar").fetchSemanticsNodes().isEmpty())
-        listOf("Listen to sentences", "Guided conversation", "Write sentences", "Speed training").forEach { onNodeWithText(it).assertExists() }
-        onNodeWithText("More practice").performScrollTo().performClick()
-        waitForText("Grammar")
+        listOf("Words and phrases", "Listening", "Speaking", "Reading", "Writing", "Grammar and mistakes").forEach { onNodeWithText(it).assertExists() }
+        listOf("Travel phrasebook", "Listen to sentences", "Guided conversation", "Write sentences", "Speed training").forEach {
+            assertTrue(onAllNodesWithText(it).fetchSemanticsNodes().isEmpty(), "$it belongs inside its skill")
+        }
+        onNodeWithText("Listening").performClick()
+        waitForText("Listen to sentences")
+        onNodeWithText("Speed training").assertExists()
+        assertTrue(onAllNodesWithText("Guided conversation").fetchSemanticsNodes().isEmpty())
+    }
+
+    /** UX-24: the unit being studied is first and open; the others are folded, finished ones last; one folded notice. */
+    @Test fun learnOpensAtTheCurrentUnit() = runDesktopComposeUiTest(720, 1600) {
+        val app = TestApp(); app.profile()
+        val course = com.polyglot.academy.core.content.Curriculum.of(LanguageCode.ENGLISH)
+        val units = course.units.filter { it.trackId == com.polyglot.academy.core.model.CourseUnit.GENERAL_TRACK }
+        val finished = units.first { course.sequencer.orderedLessons().first().id in it.lessonIds }
+        runBlocking { finished.lessonIds.forEach { app.services.study.completeLesson(course.lessonsById.getValue(it), 1.0) } }
+        val next = runBlocking { course.sequencer.nextLesson(com.polyglot.academy.core.model.CefrLevel.A1, app.store.lessonProgress(LanguageCode.ENGLISH).first())!! }
+        val current = units.first { next.id in it.lessonIds }
+        setContent { AppUnderTest(app, listOf(Route.TabRoot(Tab.LEARN))) }
+        waitForText("lessons practised", substring = true)
+        val lesson = onAllNodesWithText(next.title.en).fetchSemanticsNodes()
+        assertTrue(lesson.isNotEmpty() && lesson.first().boundsInRoot.bottom <= 1440f, "the next lesson is in view: ${lesson.map { it.boundsInRoot }}")
+        val firstDone = course.lessonsById.getValue(finished.lessonIds.first()).title.en
+        assertTrue(onAllNodesWithText(firstDone).fetchSemanticsNodes().isEmpty(), "a finished unit is folded")
+        fun top(text: String) = onAllNodesWithText(text).fetchSemanticsNodes().first().positionInRoot.y
+        assertTrue(top(current.title.en) < top(finished.title.en), "the current unit comes before the finished one")
+        // That the course is AI-written and unchecked is said without opening the notice; the details are inside.
+        val notice = onNodeWithText("Written by AI, not checked by a native speaker", substring = true)
+        assertTrue(onAllNodesWithText("What to expect: this course", substring = true).fetchSemanticsNodes().isEmpty())
+        notice.performClick()
+        waitForText("What to expect: this course", substring = true)
+    }
+
+    /** Every practice exercise can still be reached, in every language, and the tab never lists more than seven cards. */
+    @Test fun noPracticeExerciseIsLost() {
+        LanguageCode.entries.forEach { lang ->
+            val root = com.polyglot.academy.ui.feature.practice.practiceRoot(lang)
+            assertTrue(root.size <= 7, "$lang has ${root.size} cards")
+            val reachable = (root + com.polyglot.academy.ui.navigation.PracticeGroup.entries.flatMap { com.polyglot.academy.ui.feature.practice.practiceEntries(it, lang) }).map { it.route }.toSet()
+            val wanted = listOf(Route.Review, Route.WordLevels, Route.Scenarios, Route.Reading, Route.SentenceListening, Route.GuidedDialogue, Route.SentenceWriting,
+                Route.SpeedDrill, Route.SpeakingPath, Route.Phrasebook, Route.Mistakes, Route.Grammar, Route.Listening, Route.Writing, Route.Pronunciation, Route.Vocabulary) +
+                (if (lang == LanguageCode.MANDARIN) listOf(Route.Tones, Route.Characters) else emptyList()) +
+                (if (com.polyglot.academy.core.arabic.ArabicLetters.supports(lang)) listOf(Route.Letters) else emptyList())
+            assertEquals(emptyList(), wanted.filter { it !in reachable }, "$lang")
+        }
+        com.polyglot.academy.ui.navigation.PracticeGroup.entries.forEach { assertEquals(Route.Practice(it), Route.decode(Route.encode(Route.Practice(it)))) }
     }
 
     @Test fun sentenceWritingStartsARound() = runDesktopComposeUiTest(800, 1700) {
@@ -814,7 +858,7 @@ class UiFlowTest {
     @Test fun everyPressableElementOnTheMainScreensHasAName() = runDesktopComposeUiTest(800, 1700) {
         val app = TestApp(); app.profile(); app.seedActivity()
         val screens: List<Route> = Tab.entries.map { Route.TabRoot(it) } + listOf(
-            Route.Courses(), Route.Review, Route.Mistakes, Route.Grammar, Route.Reading, Route.Listening, Route.SentenceListening,
+            Route.Courses(), Route.Practice(com.polyglot.academy.ui.navigation.PracticeGroup.SPEAKING), Route.Review, Route.Mistakes, Route.Grammar, Route.Reading, Route.Listening, Route.SentenceListening,
             Route.SentenceWriting, Route.SpeedDrill, Route.GuidedDialogue, Route.Writing, Route.Pronunciation, Route.Letters,
             Route.SpeakingPath, Route.Phrasebook, Route.Vocabulary, Route.Library, Route.Search, Route.Plan, Route.Progress,
             Route.Scenarios, Route.Settings, Route.History, Route.PrivacyNotice, Route.WordLevels, Route.WordLevel(1), Route.RetentionCheck, Route.WeakSpot(com.polyglot.academy.core.learning.Weakness.TONES),
@@ -1085,7 +1129,7 @@ class UiFlowTest {
         setContent { AppUnderTest(app, listOf(Route.TabRoot(Tab.LEARN))) }
         waitForText("Your level is above the built-in course")
         waitForText("there is no structured course at C1", substring = true)
-        onNodeWithText("What each level covers").performScrollTo()
+        onNodeWithText("What each level covers").performScrollTo().performClick()
         onNodeWithText("No built-in material at this level").performScrollTo()
         onNodeWithText("no language has a C2 course", substring = true).performScrollTo()
     }

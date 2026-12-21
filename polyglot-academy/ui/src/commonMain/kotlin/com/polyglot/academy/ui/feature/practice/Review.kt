@@ -11,8 +11,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FormatListNumbered
+import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Hearing
+import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.automirrored.filled.Subject
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Draw
@@ -20,7 +23,6 @@ import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material.icons.filled.Luggage
 import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.ReportProblem
-import androidx.compose.material.icons.filled.SelfImprovement
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Spellcheck
 import androidx.compose.material.icons.filled.TheaterComedy
@@ -72,6 +74,7 @@ import com.polyglot.academy.ui.designsystem.StateMessage
 import com.polyglot.academy.ui.i18n.K
 import com.polyglot.academy.ui.i18n.Labels
 import com.polyglot.academy.ui.i18n.LocalStrings
+import com.polyglot.academy.ui.navigation.PracticeGroup
 import com.polyglot.academy.ui.navigation.Route
 import com.polyglot.academy.ui.navigation.Tab
 import kotlinx.coroutines.launch
@@ -109,45 +112,78 @@ import com.polyglot.academy.ui.feature.lesson.ExerciseActionSlot
 import com.polyglot.academy.ui.feature.lesson.LocalExerciseActions
 import com.polyglot.academy.ui.feature.lesson.PinTo
 
+/** One way to practise: its name, what it is, an icon and where it opens. */
+internal class PracticeEntry(val title: K, val subtitle: K, val icon: ImageVector, val route: Route)
+
+/** The exercises for a skill in this language. All but the AI ones work without a key. */
+internal fun practiceEntries(group: PracticeGroup, language: LanguageCode): List<PracticeEntry> = when (group) {
+    PracticeGroup.WORDS -> listOf(
+        PracticeEntry(K.PRACTICE_WORDLISTS, K.PRACTICE_WORDLISTS_SUB, Icons.Filled.FormatListNumbered, Route.WordLevels),
+        PracticeEntry(K.PRACTICE_VOCAB, K.PRACTICE_VOCAB_SUB, Icons.Filled.AutoStories, Route.Vocabulary),
+        PracticeEntry(K.PRACTICE_PHRASEBOOK, K.PRACTICE_PHRASEBOOK_SUB, Icons.Filled.Luggage, Route.Phrasebook),
+    )
+    PracticeGroup.LISTENING -> listOf(
+        PracticeEntry(K.PRACTICE_SENT_LISTEN, K.PRACTICE_SENT_LISTEN_SUB, Icons.Filled.Hearing, Route.SentenceListening),
+        PracticeEntry(K.PRACTICE_LISTENING, K.PRACTICE_LISTENING_SUB, Icons.Filled.Keyboard, Route.Listening),
+        PracticeEntry(K.PRACTICE_SPEED, K.PRACTICE_SPEED_SUB, Icons.Filled.Speed, Route.SpeedDrill),
+    )
+    PracticeGroup.SPEAKING -> buildList {
+        add(PracticeEntry(K.PRACTICE_GUIDED, K.PRACTICE_GUIDED_SUB, Icons.Filled.RecordVoiceOver, Route.GuidedDialogue))
+        add(PracticeEntry(K.PRACTICE_SCENARIOS, K.PRACTICE_SCENARIOS_SUB, Icons.Filled.TheaterComedy, Route.Scenarios))
+        add(PracticeEntry(K.PRACTICE_SPEAKING, K.PRACTICE_SPEAKING_SUB, Icons.Filled.Flag, Route.SpeakingPath))
+        add(PracticeEntry(K.PRACTICE_PRONUNCIATION, K.PRACTICE_PRONUNCIATION_SUB, Icons.Filled.Mic, Route.Pronunciation))
+        if (language == LanguageCode.MANDARIN) add(PracticeEntry(K.PRACTICE_TONES, K.PRACTICE_TONES_SUB, Icons.Filled.MusicNote, Route.Tones))
+    }
+    PracticeGroup.READING -> listOf(PracticeEntry(K.PRACTICE_READING, K.PRACTICE_READING_SUB, Icons.AutoMirrored.Filled.MenuBook, Route.Reading))
+    PracticeGroup.WRITING -> buildList {
+        add(PracticeEntry(K.PRACTICE_SENT_WRITE, K.PRACTICE_SENT_WRITE_SUB, Icons.AutoMirrored.Filled.Subject, Route.SentenceWriting))
+        add(PracticeEntry(K.PRACTICE_WRITING, K.PRACTICE_WRITING_SUB, Icons.Filled.Edit, Route.Writing))
+        if (language == LanguageCode.MANDARIN) add(PracticeEntry(K.PRACTICE_CHARS, K.PRACTICE_CHARS_SUB, Icons.Filled.Draw, Route.Characters))
+        if (com.polyglot.academy.core.arabic.ArabicLetters.supports(language)) add(PracticeEntry(K.PRACTICE_LETTERS, K.PRACTICE_LETTERS_SUB, Icons.Filled.Draw, Route.Letters))
+    }
+    PracticeGroup.GRAMMAR -> listOf(
+        PracticeEntry(K.PRACTICE_GRAMMAR, K.PRACTICE_GRAMMAR_SUB, Icons.Filled.Spellcheck, Route.Grammar),
+        PracticeEntry(K.PRACTICE_MISTAKES, K.PRACTICE_MISTAKES_SUB, Icons.Filled.ReportProblem, Route.Mistakes),
+    )
+}
+
+/** What the Practice tab lists: the due reviews, then one card per skill. A skill with a single exercise opens it directly. */
+internal fun practiceRoot(language: LanguageCode): List<PracticeEntry> =
+    listOf(PracticeEntry(K.PRACTICE_REVIEW, K.PRACTICE_REVIEW_SUB, Icons.Filled.Replay, Route.Review)) + PracticeGroup.entries.map { g ->
+        practiceEntries(g, language).singleOrNull() ?: PracticeEntry(groupTitle(g), K.valueOf("PRACTICE_GROUP_${g.name}_SUB"), when (g) {
+            PracticeGroup.WORDS -> Icons.Filled.FormatListNumbered
+            PracticeGroup.LISTENING -> Icons.Filled.Hearing
+            PracticeGroup.SPEAKING -> Icons.Filled.RecordVoiceOver
+            PracticeGroup.READING -> Icons.AutoMirrored.Filled.MenuBook
+            PracticeGroup.WRITING -> Icons.Filled.Edit
+            PracticeGroup.GRAMMAR -> Icons.Filled.Spellcheck
+        }, Route.Practice(g))
+    }
+
+private fun groupTitle(g: PracticeGroup): K = if (g == PracticeGroup.READING) K.PRACTICE_READING else K.valueOf("PRACTICE_GROUP_${g.name}")
+
 @Composable
 fun PracticeScreen() {
     val app = LocalApp.current
     val s = LocalStrings.current
     val c = PolyglotTheme.colors
-    val isMandarin = app.profile.activeLearningLanguage == LanguageCode.MANDARIN
+    val language = app.profile.activeLearningLanguage
     ScrollScreen(s[K.PRACTICE_TITLE], showBack = false, tab = Tab.PRACTICE) {
-        Text(Labels.language(s, app.profile.activeLearningLanguage), style = MaterialTheme.typography.bodyLarge, color = c.textSecondary)
-        // Places to start, all working without a key; the rest wait behind "More".
-        val pinned = listOf(
-            Triple(K.PRACTICE_REVIEW to K.PRACTICE_REVIEW_SUB, Icons.Filled.Replay, Route.Review),
-            Triple(K.PRACTICE_WORDLISTS to K.PRACTICE_WORDLISTS_SUB, Icons.Filled.FormatListNumbered, Route.WordLevels),
-            Triple(K.PRACTICE_SCENARIOS to K.PRACTICE_SCENARIOS_SUB, Icons.Filled.TheaterComedy, Route.Scenarios),
-            Triple(K.PRACTICE_READING to K.PRACTICE_READING_SUB, Icons.AutoMirrored.Filled.MenuBook, Route.Reading),
-            // The four skills lessons cover least (SkillDrills.kt); they work without a key.
-            Triple(K.PRACTICE_SENT_LISTEN to K.PRACTICE_SENT_LISTEN_SUB, Icons.Filled.Hearing, Route.SentenceListening),
-            Triple(K.PRACTICE_GUIDED to K.PRACTICE_GUIDED_SUB, Icons.Filled.RecordVoiceOver, Route.GuidedDialogue),
-            Triple(K.PRACTICE_SENT_WRITE to K.PRACTICE_SENT_WRITE_SUB, Icons.Filled.Edit, Route.SentenceWriting),
-            Triple(K.PRACTICE_SPEED to K.PRACTICE_SPEED_SUB, Icons.Filled.Speed, Route.SpeedDrill),
-        )
-        val more = buildList {
-            add(Triple(K.PRACTICE_SPEAKING to K.PRACTICE_SPEAKING_SUB, Icons.Filled.RecordVoiceOver, Route.SpeakingPath))
-            add(Triple(K.PRACTICE_PHRASEBOOK to K.PRACTICE_PHRASEBOOK_SUB, Icons.Filled.Luggage, Route.Phrasebook))
-            add(Triple(K.PRACTICE_MISTAKES to K.PRACTICE_MISTAKES_SUB, Icons.Filled.ReportProblem, Route.Mistakes))
-            add(Triple(K.PRACTICE_GRAMMAR to K.PRACTICE_GRAMMAR_SUB, Icons.Filled.Spellcheck, Route.Grammar))
-            add(Triple(K.PRACTICE_LISTENING to K.PRACTICE_LISTENING_SUB, Icons.Filled.Hearing, Route.Listening))
-            add(Triple(K.PRACTICE_WRITING to K.PRACTICE_WRITING_SUB, Icons.Filled.Edit, Route.Writing))
-            add(Triple(K.PRACTICE_PRONUNCIATION to K.PRACTICE_PRONUNCIATION_SUB, Icons.Filled.Mic, Route.Pronunciation))
-            if (isMandarin) add(Triple(K.PRACTICE_TONES to K.PRACTICE_TONES_SUB, Icons.Filled.MusicNote, Route.Tones))
-            if (isMandarin) add(Triple(K.PRACTICE_CHARS to K.PRACTICE_CHARS_SUB, Icons.Filled.Draw, Route.Characters))
-            if (com.polyglot.academy.core.arabic.ArabicLetters.supports(app.profile.activeLearningLanguage)) add(Triple(K.PRACTICE_LETTERS to K.PRACTICE_LETTERS_SUB, Icons.Filled.Draw, Route.Letters))
-            add(Triple(K.PRACTICE_VOCAB to K.PRACTICE_VOCAB_SUB, Icons.Filled.AutoStories, Route.Vocabulary))
-            add(Triple(K.PRACTICE_RELAX to K.PRACTICE_RELAX_SUB, Icons.Filled.SelfImprovement, Route.Relax))
+        Text(Labels.language(s, language), style = MaterialTheme.typography.bodyLarge, color = c.textSecondary)
+        practiceRoot(language).forEach { e -> HubRow(s[e.title], s[e.subtitle], e.icon, c.primary) { app.nav.push(e.route) } }
+        QuietButton(s[K.PRACTICE_RELAX], { app.nav.push(Route.Relax) })
+    }
+}
+
+/** The exercises for one skill (UX-11). */
+@Composable
+fun PracticeGroupScreen(group: PracticeGroup) {
+    val app = LocalApp.current
+    val s = LocalStrings.current
+    ScrollScreen(s[groupTitle(group)]) {
+        practiceEntries(group, app.profile.activeLearningLanguage).forEach { e ->
+            HubRow(s[e.title], s[e.subtitle], e.icon, PolyglotTheme.colors.primary) { app.nav.push(e.route) }
         }
-        var showMore by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-        (if (showMore) pinned + more else pinned).forEachIndexed { i, (keys, icon, route) ->
-            HubRow(s[keys.first], s[keys.second], icon, listOf(c.primary, c.secondary, c.accent, c.info)[i % 4]) { app.nav.push(route) }
-        }
-        com.polyglot.academy.ui.designsystem.QuietButton(s[if (showMore) K.PRACTICE_LESS else K.PRACTICE_MORE], { showMore = !showMore })
     }
 }
 

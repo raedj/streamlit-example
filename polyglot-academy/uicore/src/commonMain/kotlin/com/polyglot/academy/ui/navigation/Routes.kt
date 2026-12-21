@@ -5,6 +5,9 @@ import com.polyglot.academy.core.model.LanguageCode
 
 enum class Tab { HOME, LEARN, PRACTICE, TUTORS, ME }
 
+/** The skills the Practice tab is grouped by (UX-11). */
+enum class PracticeGroup { WORDS, LISTENING, SPEAKING, READING, WRITING, GRAMMAR }
+
 enum class SettingsSection { APPEARANCE, LANGUAGES, LEARNING, SPEECH, ACCESSIBILITY, PRIVACY, PROVIDERS, VOICE, LOCAL_MODELS, REMINDERS, DATA, PERMISSIONS, HELP, ABOUT, LICENSES }
 
 /** Every destination. Routes are plain data so the back stack can be saved across process death. */
@@ -13,6 +16,8 @@ sealed interface Route {
     data class Courses(val trackId: String? = null) : Route
     data class LessonOverview(val lessonId: String) : Route
     data class LessonPlayer(val lessonId: String, val restart: Boolean = false) : Route
+    /** The exercises for one skill, opened from the Practice tab. */
+    data class Practice(val group: PracticeGroup) : Route
     data object Review : Route
     data object Mistakes : Route
     /** A weekly check of words learned a week or more ago (ADVISORY_BOARD REC-004). */
@@ -70,6 +75,7 @@ sealed interface Route {
             is TabRoot -> "tab|${r.tab}"
             is Courses -> "courses|${r.trackId.orEmpty()}"
             is LessonOverview -> "lesson|${r.lessonId}"
+            is Practice -> "practice|${r.group}"
             is LessonPlayer -> "play|${r.lessonId}|${r.restart}"
             Review -> "review"; Mistakes -> "mistakes"; Grammar -> "grammar"; RetentionCheck -> "retention"
             is GrammarTopic -> "grammarTopic|${r.topicId}"
@@ -104,6 +110,7 @@ sealed interface Route {
                 "tab" -> TabRoot(Tab.valueOf(arg(1)))
                 "courses" -> Courses(arg(1).ifEmpty { null })
                 "lesson" -> LessonOverview(arg(1))
+                "practice" -> Practice(PracticeGroup.valueOf(arg(1)))
                 "play" -> LessonPlayer(arg(1), arg(2) == "true")
                 "review" -> Review; "mistakes" -> Mistakes; "grammar" -> Grammar; "retention" -> RetentionCheck
                 "grammarTopic" -> GrammarTopic(arg(1))
