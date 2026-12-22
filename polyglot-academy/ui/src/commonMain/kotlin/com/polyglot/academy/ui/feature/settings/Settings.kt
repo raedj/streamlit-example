@@ -299,7 +299,16 @@ private fun AccessibilityPage() {
     val update = updateSettings()
     val a = app.settings.accessibility
     PolyCard(contentPadding = 0.dp) {
-        SwitchRow(s[K.SET_REDUCED_MOTION], a.reducedMotion, { v -> update { it.copy(accessibility = it.accessibility.copy(reducedMotion = v)) } }, subtitle = s[K.SET_REDUCED_MOTION_SUB])
+        // As the phone says, less, or full (MOT-04).
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(s[K.SET_REDUCED_MOTION], style = MaterialTheme.typography.bodyLarge)
+            Text(s[K.SET_REDUCED_MOTION_SUB], style = MaterialTheme.typography.bodySmall, color = PolyglotTheme.colors.textSecondary)
+            ChipGroup(com.polyglot.academy.core.model.MotionPreference.entries, setOf(a.motionPreference), { m -> s[when (m) {
+                com.polyglot.academy.core.model.MotionPreference.SYSTEM -> K.SET_MOTION_SYSTEM
+                com.polyglot.academy.core.model.MotionPreference.REDUCED -> K.SET_MOTION_REDUCED
+                com.polyglot.academy.core.model.MotionPreference.FULL -> K.SET_MOTION_FULL
+            }] }, { m -> update { it.copy(accessibility = it.accessibility.withMotion(m)) } })
+        }
         SwitchRow(s[K.SET_LARGER_TEXT], a.largerText, { v -> update { it.copy(accessibility = it.accessibility.copy(largerText = v)) } }, subtitle = s[K.SET_LARGER_TEXT_SUB])
         SwitchRow(s[K.SET_HIGH_CONTRAST], a.highContrast, { v -> update { it.copy(accessibility = it.accessibility.copy(highContrast = v)) } })
         SwitchRow(s[K.SET_HAPTICS], a.hapticFeedback, { v -> update { it.copy(accessibility = it.accessibility.copy(hapticFeedback = v)) } }, subtitle = s[K.SET_HAPTICS_SUB])

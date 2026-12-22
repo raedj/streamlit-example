@@ -48,11 +48,16 @@ fun PolyglotApp(services: AppServices, platformUi: PlatformUi, initialStack: Lis
     val settings by services.store.settings.collectAsState(initial = null as AppSettings?)
     val p = profile; val st = settings
     val strings = remember(p?.interfaceLanguage) { Localizer(p?.interfaceLanguage ?: com.polyglot.academy.core.model.LanguageCode.ARABIC) }
+    // The phone's setting is read again whenever the window gets the focus back, e.g. after its settings (MOT-04).
+    val focused = androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused
+    val systemReduces = remember(platformUi, focused) { platformUi.systemReducesMotion() }
+    val reduced = (st?.accessibility ?: com.polyglot.academy.core.model.AccessibilitySettings()).reducesMotion(systemReduces)
+    com.polyglot.academy.ui.designsystem.MotionProbe(if (reduced) "reduced" else "full")
     PolyglotTheme(
         themeMode = st?.theme ?: com.polyglot.academy.core.model.ThemeMode.SYSTEM,
         rtl = strings.isRtl,
         highContrast = st?.accessibility?.highContrast == true,
-        reducedMotion = st?.accessibility?.reducedMotion == true,
+        reducedMotion = reduced,
         textScale = if (st?.accessibility?.largerText == true) 1.15f else 1f,
     ) {
         val haptics = st?.accessibility?.hapticFeedback != false

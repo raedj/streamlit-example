@@ -73,7 +73,7 @@ fun TrialReportButton(widthDp: Dp, heightDp: Dp, modifier: Modifier = Modifier) 
         systemFontScale = density.fontScale,
         largerText = app.settings.accessibility.largerText,
         highContrast = app.settings.accessibility.highContrast,
-        reducedMotion = app.settings.accessibility.reducedMotion,
+        reducedMotion = com.polyglot.academy.ui.designsystem.PolyglotTheme.motion.reduced,
         widthDp = widthDp.value.toInt(), heightDp = heightDp.value.toInt(),
     )
     var note by remember { mutableStateOf("") }

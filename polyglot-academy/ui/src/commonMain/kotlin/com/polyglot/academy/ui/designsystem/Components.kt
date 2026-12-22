@@ -57,7 +57,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -373,7 +372,7 @@ fun ChoiceCard(
 ) {
     val c = PolyglotTheme.colors
     val shape = RoundedCornerShape(PolyglotTheme.radii.lg)
-    val borderColor by animateColorAsState(if (selected) c.primary else c.divider)
+    val borderColor by animateColorAsState(if (selected) c.primary else c.divider, PolyglotTheme.motion.tween(MotionToken.SHORT))
     val m = if (multiSelect) Modifier.toggleable(selected, role = Role.Checkbox) { onClick() } else Modifier.selectable(selected, role = Role.RadioButton, onClick = onClick)
     Row(
         modifier.fillMaxWidth().clip(shape).background(if (selected) c.primaryContainer.copy(alpha = if (c.isDark) 0.55f else 0.6f) else c.card)
@@ -389,9 +388,37 @@ fun ChoiceCard(
             Text(title, if (language != null) Modifier.fillMaxWidth().padding(end = 12.dp) else Modifier, style = titleStyle, color = c.textPrimary)
             if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
         }
+        Spacer(Modifier.width(12.dp))
+        ChoiceMark(selected, multiSelect)
+    }
+}
+
+/**
+ * The dot or tick of a choice. Drawn here rather than with Material's RadioButton and Checkbox, which animate on
+ * their own even with reduced motion (found by MotionTest, MOT-07).
+ */
+@Composable
+private fun ChoiceMark(selected: Boolean, multiSelect: Boolean) {
+    val c = PolyglotTheme.colors
+    val fill by animateFloatAsState(if (selected) 1f else 0f, PolyglotTheme.motion.tween(MotionToken.SHORT))
+    androidx.compose.foundation.Canvas(Modifier.size(20.dp)) {
+        val stroke = 2.dp.toPx()
+        val edge = androidx.compose.ui.graphics.lerp(c.textSecondary, c.primary, fill)
+        val inset = androidx.compose.ui.geometry.Offset(stroke / 2, stroke / 2)
+        val inner = androidx.compose.ui.geometry.Size(size.width - stroke, size.height - stroke)
         if (multiSelect) {
-            androidx.compose.material3.Checkbox(checked = selected, onCheckedChange = null)
-        } else RadioButton(selected = selected, onClick = null)
+            val corner = androidx.compose.ui.geometry.CornerRadius(3.dp.toPx())
+            drawRoundRect(c.primary.copy(alpha = fill), cornerRadius = corner)
+            drawRoundRect(edge, inset, inner, corner, androidx.compose.ui.graphics.drawscope.Stroke(stroke))
+            if (fill > 0f) {
+                val w = size.width
+                val tick = androidx.compose.ui.graphics.Path().apply { moveTo(w * 0.24f, w * 0.52f); lineTo(w * 0.43f, w * 0.7f); lineTo(w * 0.77f, w * 0.31f) }
+                drawPath(tick, c.onPrimary.copy(alpha = fill), style = androidx.compose.ui.graphics.drawscope.Stroke(stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+            }
+        } else {
+            drawCircle(edge, radius = size.minDimension / 2 - stroke / 2, style = androidx.compose.ui.graphics.drawscope.Stroke(stroke))
+            if (fill > 0f) drawCircle(c.primary, radius = size.minDimension / 4 * fill)
+        }
     }
 }
 

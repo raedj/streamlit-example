@@ -67,6 +67,10 @@ class MainActivity : ComponentActivity(), PlatformUi {
 
     override fun notificationsAllowed() = androidx.core.app.NotificationManagerCompat.from(this).areNotificationsEnabled()
 
+    /** "Remove animations" in Android's accessibility settings sets the animator scale to 0 (MOT-04). */
+    override fun systemReducesMotion() =
+        android.provider.Settings.Global.getFloat(contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+
     override val canPickFiles = true
     override suspend fun pickFile(): PickedFile? {
         val d = CompletableDeferred<Uri?>().also { pickResult = it }

@@ -83,15 +83,33 @@ data class LanguageEnrollment(
     val useTraditionalCharacters: Boolean = false,
 )
 
+/** How much the app moves (MOT-04): as the phone says, always less, or always in full. */
+@Serializable
+enum class MotionPreference { SYSTEM, REDUCED, FULL }
+
 @Serializable
 data class AccessibilitySettings(
+    /** The old on/off switch, still read from settings saved before [motion] existed: true there means REDUCED. */
     val reducedMotion: Boolean = false,
+    /** The learner's choice; null until they make one. */
+    val motion: MotionPreference? = null,
     val largerText: Boolean = false,
     val highContrast: Boolean = false,
     val hapticFeedback: Boolean = true,
     /** A short sound when an answer is checked (right or wrong). */
     val answerSounds: Boolean = true,
-)
+) {
+    val motionPreference: MotionPreference get() = motion ?: if (reducedMotion) MotionPreference.REDUCED else MotionPreference.SYSTEM
+
+    /** Whether to reduce motion, given whether the phone has its animations turned off. */
+    fun reducesMotion(systemReduces: Boolean): Boolean = when (motionPreference) {
+        MotionPreference.SYSTEM -> systemReduces
+        MotionPreference.REDUCED -> true
+        MotionPreference.FULL -> false
+    }
+
+    fun withMotion(choice: MotionPreference) = copy(motion = choice, reducedMotion = choice == MotionPreference.REDUCED)
+}
 
 @Serializable
 data class SpeechSettings(

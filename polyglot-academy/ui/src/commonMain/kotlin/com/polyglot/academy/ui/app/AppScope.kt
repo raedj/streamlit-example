@@ -30,6 +30,8 @@ interface PlatformUi {
     suspend fun requestNotificationPermission(): Boolean
     /** Whether notifications can be shown now. Never asks the learner anything. */
     fun notificationsAllowed(): Boolean = true
+    /** Whether the system has animations turned off (MOT-04). Never asks anything; false where there is no such setting. */
+    fun systemReducesMotion(): Boolean = false
     /** Saves an export and returns a human-readable location, or null if the user cancelled. */
     suspend fun saveExport(fileName: String, content: String): String?
     fun openAppSettings()

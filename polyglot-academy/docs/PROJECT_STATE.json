@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-22T04:08:47Z",
+  "updated": "2026-12-22T04:30:41Z",
   "branch": "ccr-e06ebaa4-5wjvye",
   "sources_of_truth": {
     "tests_and_artifacts": "written by tools/state_report.py from the last build (last_tests, last_build.artifacts)",
@@ -52,22 +52,22 @@
     "release": "assembleRelease with R8 builds an unsigned APK; no signing keystore",
     "artifacts": {
       "androidApp-debug.apk": {
-        "bytes": 47170633,
-        "modified": "2026-12-22T07:04:16"
+        "bytes": 47177973,
+        "modified": "2026-12-22T07:24:00"
       },
       "androidApp-release-unsigned.apk": {
-        "bytes": 31323913,
-        "modified": "2026-12-22T07:08:40"
+        "bytes": 31326405,
+        "modified": "2026-12-22T07:30:32"
       }
     }
   },
   "last_tests": {
-    "total": 525,
+    "total": 542,
     "failed": 0,
     "skipped": 0,
     "modules": {
       "core": {
-        "tests": 314,
+        "tests": 316,
         "failed": 0,
         "skipped": 0
       },
@@ -82,7 +82,7 @@
         "skipped": 0
       },
       "ui": {
-        "tests": 104,
+        "tests": 119,
         "failed": 0,
         "skipped": 0
       }
@@ -91,7 +91,7 @@
       "androidApp",
       "desktopApp"
     ],
-    "newest_result": "2026-12-22T04:08:34.667Z"
+    "newest_result": "2026-12-22T04:29:49.600Z"
   },
   "critical_defects_open": [
     "K-34 Gemini does not connect from the owner phone; exact message not yet known (REC-003)"

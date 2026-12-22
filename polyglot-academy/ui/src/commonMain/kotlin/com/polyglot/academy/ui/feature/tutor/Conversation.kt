@@ -240,7 +240,12 @@ private fun Transcript(state: ConversationState, controller: ConversationControl
     val s = LocalStrings.current
     val listState = rememberLazyListState()
     var saveTarget by remember { mutableStateOf<ConversationTurn?>(null) }
-    LaunchedEffect(state.turns.size) { if (state.turns.isNotEmpty()) listState.animateScrollToItem(state.turns.size) }
+    // A jump instead of a glide when motion is reduced (MOT-05).
+    val reduced = PolyglotTheme.motion.reduced
+    LaunchedEffect(state.turns.size) {
+        if (state.turns.isEmpty()) return@LaunchedEffect
+        if (reduced) listState.scrollToItem(state.turns.size) else listState.animateScrollToItem(state.turns.size)
+    }
     LazyColumn(modifier.fillMaxWidth(), state = listState, contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         items(state.turns, key = { it.id }) { turn ->
             if (turn.speaker == Speaker.LEARNER) LearnerBubble(turn, lang, state.holdCorrections) else TutorBubble(turn, state, controller, lang) { saveTarget = turn }
