@@ -28,7 +28,7 @@ class LayeringTest {
         "feature/practice/Stories.kt" to 1,
         "feature/practice/WordLists.kt" to 1,
         "feature/progress/Progress.kt" to 1,
-        "feature/settings/Settings.kt" to 26,
+        "feature/settings/Settings.kt" to 24,
         "feature/settings/VoiceSettings.kt" to 2,
         "feature/tutor/Tutors.kt" to 5,
     )

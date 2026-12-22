@@ -53,6 +53,7 @@ import com.polyglot.academy.core.model.DataCategory
 import com.polyglot.academy.core.model.LanguageCode
 import com.polyglot.academy.core.model.Languages
 import com.polyglot.academy.core.util.toLocalDate
+import com.polyglot.academy.core.util.toLocalMinute
 import kotlinx.coroutines.flow.first
 import com.polyglot.academy.core.model.LearningGoal
 import com.polyglot.academy.core.model.LearningStyle
@@ -879,6 +880,19 @@ private fun DataPage() {
     Text(s[K.SET_RESTORE_SUB], style = MaterialTheme.typography.bodySmall, color = PolyglotTheme.colors.textSecondary)
     SecondaryButton(s[K.SET_RESTORE], { confirm = K.SET_RESTORE }, Modifier.fillMaxWidth(), enabled = app.platformUi.canPickFiles)
     if (!app.platformUi.canPickFiles) Text(s[K.SET_RESTORE_UNAVAILABLE], style = MaterialTheme.typography.bodySmall, color = PolyglotTheme.colors.textSecondary)
+    // Made by the app itself before each update (NEW-05); nothing is shown until there is one.
+    var copies by remember { mutableStateOf(emptyList<com.polyglot.academy.core.service.UpdateCopy>()) }
+    var goBack by remember { mutableStateOf<com.polyglot.academy.core.service.UpdateCopy?>(null) }
+    LaunchedEffect(Unit) { copies = app.services.platform.updateCopies() }
+    if (copies.isNotEmpty()) {
+        SectionHeader(s[K.SET_UPDATE_COPIES])
+        Text(s[K.SET_UPDATE_COPIES_SUB], style = MaterialTheme.typography.bodySmall, color = PolyglotTheme.colors.textSecondary)
+        copies.forEach { copy -> SecondaryButton(s.f(K.SET_UPDATE_COPY_BACK, copy.atMillis.toLocalMinute()), { goBack = copy }, Modifier.fillMaxWidth()) }
+    }
+    goBack?.let { copy ->
+        ConfirmDialog(s.f(K.SET_UPDATE_COPY_BACK, copy.atMillis.toLocalMinute()), s[K.SET_UPDATE_COPY_BODY], s[K.SET_UPDATE_COPY_CONFIRM], s[K.CANCEL], destructive = true,
+            onConfirm = { goBack = null; scope.launch { app.services.platform.restoreUpdateCopy(copy.id) } }, onDismiss = { goBack = null })
+    }
     SectionHeader(s[K.DELETE])
     SecondaryButton(s[K.SET_DELETE_CONV], { confirm = K.SET_DELETE_CONV }, Modifier.fillMaxWidth())
     SecondaryButton(s[K.SET_DELETE_MATERIALS], { confirm = K.SET_DELETE_MATERIALS }, Modifier.fillMaxWidth())
@@ -923,10 +937,11 @@ private fun DataPage() {
                 confirm = null
                 scope.launch {
                     when (what) {
-                        K.SET_DELETE_CONV -> app.services.store.deleteConversations()
-                        K.SET_DELETE_MATERIALS -> app.services.store.deleteImportedMaterials()
+                        K.SET_DELETE_CONV -> app.services.deleteConversations()
+                        K.SET_DELETE_MATERIALS -> app.services.deleteImportedMaterials()
                         else -> app.services.deleteEverything()
                     }
+                    copies = app.services.platform.updateCopies()
                     toast(s[K.SET_DELETED])
                 }
             }, onDismiss = { confirm = null })

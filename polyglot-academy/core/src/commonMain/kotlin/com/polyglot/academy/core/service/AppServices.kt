@@ -24,6 +24,9 @@ import com.polyglot.academy.core.util.TimeSource
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CoroutineScope
 
+/** The learning data as it was before an update of the app, or before going back to such a copy (NEW-05). */
+data class UpdateCopy(val id: String, val fromVersion: Long, val atMillis: Long, val bytes: Long)
+
 /** Platform capabilities injected by the Android app (or the desktop harness / tests). */
 interface PlatformServices {
     val recognizer: SpeechRecognizerService
@@ -37,6 +40,11 @@ interface PlatformServices {
     val platformName: String
     /** Deletes the optional backup file, which holds a copy of the learning data (S-3). */
     suspend fun deleteBackupCopy() {}
+    /** Copies of the data kept before the last updates of the app, newest first (NEW-05); empty where there are none. */
+    suspend fun updateCopies(): List<UpdateCopy> = emptyList()
+    suspend fun deleteUpdateCopies() {}
+    /** Goes back to a copy: the present data is kept as a copy and the app starts again. Does not return on success. */
+    suspend fun restoreUpdateCopy(id: String) {}
     /** Android allows plain http only to this device itself (network_security_config), so a server on another computer needs HTTPS (BUG-12). */
     val plainHttpOnlyToThisDevice: Boolean get() = false
 
@@ -151,10 +159,15 @@ class AppServices(
         return report
     }
 
+    // The copies made before updates hold the same text, so they go with what is deleted (NEW-05).
+    suspend fun deleteConversations() { store.deleteConversations(); platform.deleteUpdateCopies() }
+    suspend fun deleteImportedMaterials() { store.deleteImportedMaterials(); platform.deleteUpdateCopies() }
+
     /** Erases all stored data, credentials and the reminder schedule. */
     suspend fun deleteEverything() {
         store.deleteAllData()
         platform.deleteBackupCopy()
+        platform.deleteUpdateCopies()
         platform.secrets.keys().forEach { platform.secrets.remove(it) }
         platform.scheduleReminder(false, 0, 0, emptySet())
         platform.clearCrashJournal()

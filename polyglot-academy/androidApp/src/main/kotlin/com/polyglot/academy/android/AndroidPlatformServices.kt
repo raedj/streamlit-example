@@ -97,6 +97,15 @@ class AndroidPlatformServices(private val context: Context) : PlatformServices {
     override val platformName: String get() = "Android ${Build.VERSION.RELEASE}"
     override val plainHttpOnlyToThisDevice = true
     override suspend fun deleteBackupCopy() = withContext(Dispatchers.IO) { BackupFiles.update(context, null) }
+    private val updateCopies = UpdateCopies.of(context)
+    override suspend fun updateCopies() = withContext(Dispatchers.IO) { updateCopies.list() }
+    override suspend fun deleteUpdateCopies() = withContext(Dispatchers.IO) { updateCopies.deleteAll() }
+    override suspend fun restoreUpdateCopy(id: String) {
+        withContext(Dispatchers.IO) { updateCopies.askToRestore(id) }
+        // The database can be replaced only while it is closed, so the app opens again in a new process.
+        context.startActivity(openAppIntent(context, null).setFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK))
+        Runtime.getRuntime().exit(0)
+    }
     override val canSyncInBackground = true
     override val hasHomeWidget = true
     override fun crashJournal(): String? = CrashFiles.read(context)

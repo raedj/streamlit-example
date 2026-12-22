@@ -37,6 +37,8 @@ class PolyglotApplication : Application() {
         platform = AndroidPlatformServices(this)
         // Copies of audio and video kept for transcription do not outlive the process that picked them.
         java.io.File(cacheDir, "media").deleteRecursively()
+        // Before the database is opened, and so before this version changes anything in it (NEW-05).
+        val wentBack = UpdateCopies.of(this).beforeOpen()
         val store = SqlStore(createAndroidDriver(this), Dispatchers.IO)
         services = AppServices(store, platform, defaultHttpClient(), edition = if (BuildConfig.TRIAL) AppEdition.TRIAL else AppEdition.FULL)
         // The optional, secret-free backup file (ENG-09): written when the learner leaves the app and the data
@@ -49,6 +51,8 @@ class PolyglotApplication : Application() {
                 if (first) { first = false; backup.onStart(enabled) } else backup.onSettingChanged(enabled)
             }
         }
+        // The alarms follow the reminders of the data that came back.
+        if (wentBack) appScope.launch { store.currentSettings().reminders.let { r -> platform.scheduleReminder(r.enabled, r.hour, r.minute, r.days) } }
         // Background sync follows the setting; turning it off or disconnecting cancels the job.
         appScope.launch {
             store.settings.map { it.sync.autoSync to it.sync.autoSyncUnmeteredOnly }.distinctUntilChanged().collect { (on, unmetered) ->

@@ -31,6 +31,11 @@ const val MILLIS_PER_MINUTE = 60_000L
 fun Long.toLocalDate(zone: TimeZone = TimeZone.currentSystemDefault()): LocalDate =
     Instant.fromEpochMilliseconds(this).toLocalDateTime(zone).date
 
+/** "2026-12-22 21:05", for telling apart moments of the same day. */
+@OptIn(ExperimentalTime::class)
+fun Long.toLocalMinute(zone: TimeZone = TimeZone.currentSystemDefault()): String =
+    Instant.fromEpochMilliseconds(this).toLocalDateTime(zone).let { "${it.date} ${it.hour.toString().padStart(2, '0')}:${it.minute.toString().padStart(2, '0')}" }
+
 fun interface IdGenerator {
     fun newId(prefix: String): String
 

@@ -42,9 +42,10 @@ class TestApp(
     transcriber: com.polyglot.academy.core.media.DeviceTranscriber? = null,
     edition: com.polyglot.academy.core.service.AppEdition = com.polyglot.academy.core.service.AppEdition.FULL,
     audioCapture: com.polyglot.academy.core.speech.AudioCapture? = null,
+    withPlatform: com.polyglot.academy.core.service.PlatformServices? = null,
 ) {
     /** The desktop platform, optionally with fake on-device text recognition and transcription (the desktop has neither). */
-    val platform: com.polyglot.academy.core.service.PlatformServices =
+    val platform: com.polyglot.academy.core.service.PlatformServices = withPlatform ?:
         if (deviceOcr == null && transcriber == null && audioCapture == null) DesktopPlatformServices()
         else object : com.polyglot.academy.core.service.PlatformServices by DesktopPlatformServices() {
             override val deviceOcr = deviceOcr

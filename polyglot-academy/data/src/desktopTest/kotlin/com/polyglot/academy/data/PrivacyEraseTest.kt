@@ -44,6 +44,15 @@ class PrivacyEraseTest {
         assertTrue(backupDeleted, "the backup copy of the learning data must go too")
     }
 
+    /** NEW-05: the copies made before updates hold the same text, so every deletion takes them along. */
+    @Test fun everyDeletionAlsoRemovesTheCopiesFromBeforeUpdates() = runBlocking {
+        var removed = 0
+        val platform = object : PlatformServices by FakePlatform() { override suspend fun deleteUpdateCopies() { removed++ } }
+        val app = AppServices(SqlStore(createJvmDriver(), Dispatchers.IO, TimeZone.UTC, clock), platform, HttpClient(), clock, SequentialIdGenerator())
+        app.deleteConversations(); app.deleteImportedMaterials(); app.deleteEverything()
+        kotlin.test.assertEquals(3, removed)
+    }
+
     @Test fun theBackupFileHasNoSyncAccount() = runBlocking {
         val store = SqlStore(createJvmDriver(), Dispatchers.IO, TimeZone.UTC, clock)
         store.updateSettings { it.copy(sync = it.sync.copy(serverUrl = "https://dav.example.org/remote.php", username = "learner-4417"),

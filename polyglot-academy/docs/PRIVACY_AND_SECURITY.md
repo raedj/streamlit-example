@@ -120,3 +120,11 @@ passphrase and tampering are rejected, device settings survive a download.
 Penetration testing; review of Android Keystore behaviour on devices without StrongBox;
 dependency vulnerability scan (no scanner available offline); verifying third-party speech
 service data handling per device vendor.
+
+## Copies kept before updates (NEW-05, 2026-12-22)
+
+At the first start after an update, before the database is opened, the app copies its database files to
+`no_backup/before-update/` in its private storage. It keeps the last three copies for at most 30 days. They hold learning
+data, notes and conversations but no API keys (those are in the Keystore-encrypted store), and no backup, export or sync
+reads them. Deleting all conversations, all imported material or all data deletes the copies too. Deleting one note or one
+item does not: it can remain in a copy until that copy is replaced or 30 days old.
