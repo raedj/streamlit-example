@@ -25,7 +25,8 @@ data class AvatarSpec(
     val accessory: Accessory,
 )
 
-enum class HairStyle { SHORT, LONG, BUN, CURLY, BOB, BALD_BEARD, WAVY }
+/** [HIJAB] covers the hair in the tutor's accent colour. No tutor wears it yet: that is the owner's decision (ART-10). */
+enum class HairStyle { SHORT, LONG, BUN, CURLY, BOB, BALD_BEARD, WAVY, HIJAB }
 enum class Accessory { NONE, GLASSES, HEADPHONES, SCARF, EARRINGS, TIE }
 
 data class TutorPersona(

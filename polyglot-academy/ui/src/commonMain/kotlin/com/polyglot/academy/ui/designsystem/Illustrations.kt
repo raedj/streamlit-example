@@ -152,14 +152,9 @@ fun TutorAvatar(
         clipPath(Path().apply { addOval(androidx.compose.ui.geometry.Rect(0f, 0f, w, h)) }) {
             // Shoulders / clothing (rise slightly with breathing).
             val breathe = pose.bob * h * 0.4f
-            drawOval(accent, topLeft = Offset(w * 0.12f, h * 0.70f + breathe), size = Size(w * 0.76f, h * 0.55f))
-            if (spec.accessory == Accessory.TIE) {
-                val tie = Path().apply { moveTo(w * 0.5f, h * 0.74f); lineTo(w * 0.46f, h * 0.9f); lineTo(w * 0.5f, h); lineTo(w * 0.54f, h * 0.9f); close() }
-                drawPath(tie, Color(0xFF1B1B3A))
-            }
-            if (spec.accessory == Accessory.SCARF) drawRoundRect(Color(0xFFE85D3F), Offset(w * 0.3f, h * 0.68f), Size(w * 0.4f, h * 0.08f), CornerRadius(w * 0.04f))
             val skin = Color(spec.skinTone)
-            drawRect(skin, Offset(w * 0.43f, h * 0.58f), Size(w * 0.14f, h * 0.14f))
+            drawBackHair(spec, w, h)
+            translate(top = breathe) { drawBody(spec, accent, skin, w, h) }
             translate(top = pose.bob * h) {
                 rotate(pose.tiltDegrees, Offset(w * 0.5f, h * 0.62f)) {
                     drawHead(spec, skin, w, h, state, face, blink, mouth, levelAnim.value, mouthLevel != null, t)
@@ -172,28 +167,167 @@ fun TutorAvatar(
     }
 }
 
+// Fixed on purpose: a portrait keeps its colours in light and dark mode, like a photo.
+private val FRAME = Color(0xFF263238)
+private val GOLD = Color(0xFFE6B422)
+private val SIDES = listOf(-1, 1)
+
+/** The same colour in shadow: necks, ears, folds. */
+private fun shadeOf(c: Color, by: Float = 0.14f) = androidx.compose.ui.graphics.lerp(c, Color(0xFF3A1F14), by)
+
+/** Temples, cheeks and a soft jaw, between 0.3 and 0.7 of the width. */
+private fun facePath(w: Float, h: Float) = Path().apply {
+    moveTo(w * 0.5f, h * 0.19f)
+    cubicTo(w * 0.63f, h * 0.19f, w * 0.702f, h * 0.28f, w * 0.7f, h * 0.41f)
+    cubicTo(w * 0.699f, h * 0.52f, w * 0.665f, h * 0.585f, w * 0.59f, h * 0.638f)
+    cubicTo(w * 0.545f, h * 0.668f, w * 0.455f, h * 0.668f, w * 0.41f, h * 0.638f)
+    cubicTo(w * 0.335f, h * 0.585f, w * 0.301f, h * 0.52f, w * 0.3f, h * 0.41f)
+    cubicTo(w * 0.298f, h * 0.28f, w * 0.37f, h * 0.19f, w * 0.5f, h * 0.19f)
+    close()
+}
+
+/** Mirrors [half], drawn for the right side, so both sides of the hair match. */
+private fun DrawScope.bothSides(w: Float, color: Color, half: Path.() -> Unit) {
+    val right = Path().apply(half)
+    drawPath(right, color)
+    drawPath(Path().apply { addPath(right); transform(androidx.compose.ui.graphics.Matrix().apply { translate(w, 0f); scale(-1f, 1f) }) }, color)
+}
+
+/** What hangs behind the neck and shoulders. */
+private fun DrawScope.drawBackHair(spec: AvatarSpec, w: Float, h: Float) {
+    val hair = shadeOf(Color(spec.hairColor), 0.2f)
+    when (spec.hairStyle) {
+        HairStyle.LONG -> bothSides(w, hair) {
+            moveTo(w * 0.5f, h * 0.15f); cubicTo(w * 0.7f, h * 0.14f, w * 0.78f, h * 0.3f, w * 0.765f, h * 0.5f)
+            cubicTo(w * 0.76f, h * 0.65f, w * 0.79f, h * 0.76f, w * 0.75f, h * 0.84f); lineTo(w * 0.5f, h * 0.84f); close()
+        }
+        HairStyle.WAVY -> bothSides(w, hair) {
+            moveTo(w * 0.5f, h * 0.14f); cubicTo(w * 0.7f, h * 0.12f, w * 0.79f, h * 0.24f, w * 0.765f, h * 0.36f)
+            cubicTo(w * 0.83f, h * 0.44f, w * 0.77f, h * 0.52f, w * 0.79f, h * 0.6f); cubicTo(w * 0.84f, h * 0.7f, w * 0.77f, h * 0.76f, w * 0.72f, h * 0.8f); lineTo(w * 0.5f, h * 0.8f); close()
+        }
+        HairStyle.BOB -> bothSides(w, hair) {
+            moveTo(w * 0.5f, h * 0.15f); cubicTo(w * 0.72f, h * 0.14f, w * 0.775f, h * 0.32f, w * 0.765f, h * 0.55f)
+            quadraticTo(w * 0.74f, h * 0.645f, w * 0.64f, h * 0.64f); lineTo(w * 0.5f, h * 0.6f); close()
+        }
+        HairStyle.CURLY -> for (i in 0..8) {
+            val a = PI + PI * i / 8
+            drawCircle(hair, w * 0.085f, Offset(w * (0.5f + 0.2f * cos(a).toFloat()), h * (0.33f + 0.17f * sin(a).toFloat())))
+        }
+        else -> {}
+    }
+}
+
+/** Shoulders, neck and what is worn there. */
+private fun DrawScope.drawBody(spec: AvatarSpec, accent: Color, skin: Color, w: Float, h: Float) {
+    drawPath(Path().apply {
+        moveTo(w * 0.42f, h * 0.7f); cubicTo(w * 0.3f, h * 0.74f, w * 0.15f, h * 0.76f, w * 0.1f, h * 1.05f)
+        lineTo(w * 0.9f, h * 1.05f); cubicTo(w * 0.85f, h * 0.76f, w * 0.7f, h * 0.74f, w * 0.58f, h * 0.7f); close()
+    }, accent)
+    if (spec.hairStyle == HairStyle.HIJAB) {
+        // The cloth falls over the shoulders and hides the neck.
+        drawPath(Path().apply {
+            moveTo(w * 0.3f, h * 0.5f); cubicTo(w * 0.27f, h * 0.7f, w * 0.26f, h * 0.8f, w * 0.3f, h * 0.88f)
+            quadraticTo(w * 0.5f, h * 0.98f, w * 0.7f, h * 0.88f); cubicTo(w * 0.74f, h * 0.8f, w * 0.73f, h * 0.7f, w * 0.7f, h * 0.5f); close()
+        }, shadeOf(accent, 0.22f))
+        drawPath(Path().apply { moveTo(w * 0.35f, h * 0.72f); quadraticTo(w * 0.52f, h * 0.84f, w * 0.69f, h * 0.74f) }, shadeOf(accent, 0.4f), style = Stroke(w * 0.01f, cap = StrokeCap.Round))
+        return
+    }
+    drawPath(Path().apply {
+        moveTo(w * 0.435f, h * 0.58f); lineTo(w * 0.435f, h * 0.69f); quadraticTo(w * 0.5f, h * 0.8f, w * 0.565f, h * 0.69f); lineTo(w * 0.565f, h * 0.58f); close()
+    }, shadeOf(skin))
+    val fold = shadeOf(accent, 0.28f)
+    when (spec.accessory) {
+        Accessory.TIE -> {
+            // A white collar, the knot and the tie.
+            bothSides(w, Color.White) { moveTo(w * 0.5f, h * 0.775f); lineTo(w * 0.57f, h * 0.68f); lineTo(w * 0.62f, h * 0.745f); lineTo(w * 0.56f, h * 0.83f); close() }
+            drawPath(Path().apply { moveTo(w * 0.475f, h * 0.765f); lineTo(w * 0.525f, h * 0.765f); lineTo(w * 0.513f, h * 0.81f); lineTo(w * 0.535f, h); lineTo(w * 0.465f, h); lineTo(w * 0.487f, h * 0.81f); close() }, FRAME)
+        }
+        Accessory.SCARF -> {
+            val cloth = androidx.compose.ui.graphics.lerp(accent, Color.White, 0.55f)
+            drawPath(Path().apply {
+                moveTo(w * 0.385f, h * 0.665f); quadraticTo(w * 0.5f, h * 0.75f, w * 0.615f, h * 0.665f); quadraticTo(w * 0.67f, h * 0.71f, w * 0.635f, h * 0.755f)
+                quadraticTo(w * 0.5f, h * 0.84f, w * 0.365f, h * 0.755f); quadraticTo(w * 0.33f, h * 0.71f, w * 0.385f, h * 0.665f); close()
+            }, cloth)
+            drawPath(Path().apply { moveTo(w * 0.56f, h * 0.775f); lineTo(w * 0.635f, h * 0.75f); lineTo(w * 0.665f, h * 0.93f); lineTo(w * 0.575f, h * 0.95f); close() }, shadeOf(cloth, 0.12f))
+            drawPath(Path().apply { moveTo(w * 0.4f, h * 0.725f); quadraticTo(w * 0.5f, h * 0.785f, w * 0.6f, h * 0.725f) }, shadeOf(cloth, 0.25f), style = Stroke(w * 0.01f, cap = StrokeCap.Round))
+        }
+        // A round neckline.
+        else -> drawPath(Path().apply { moveTo(w * 0.42f, h * 0.7f); quadraticTo(w * 0.5f, h * 0.835f, w * 0.58f, h * 0.7f) }, fold, style = Stroke(w * 0.022f, cap = StrokeCap.Round))
+    }
+}
+
+/** The hairline over the forehead, or the beard, or the edge of the headscarf. */
+private fun DrawScope.drawFrontHair(spec: AvatarSpec, hair: Color, w: Float, h: Float) {
+    when (spec.hairStyle) {
+        HairStyle.SHORT -> drawPath(Path().apply {
+            // Short at the sides, longer on top and combed to one side.
+            moveTo(w * 0.293f, h * 0.41f); cubicTo(w * 0.26f, h * 0.26f, w * 0.33f, h * 0.12f, w * 0.52f, h * 0.125f)
+            cubicTo(w * 0.68f, h * 0.12f, w * 0.745f, h * 0.25f, w * 0.707f, h * 0.41f); cubicTo(w * 0.69f, h * 0.37f, w * 0.69f, h * 0.33f, w * 0.672f, h * 0.3f)
+            cubicTo(w * 0.59f, h * 0.31f, w * 0.48f, h * 0.29f, w * 0.41f, h * 0.245f); cubicTo(w * 0.36f, h * 0.27f, w * 0.315f, h * 0.32f, w * 0.293f, h * 0.41f); close()
+        }, hair)
+        HairStyle.LONG -> drawPath(Path().apply {
+            // A side parting; the hair falls past the cheeks.
+            moveTo(w * 0.44f, h * 0.2f); cubicTo(w * 0.4f, h * 0.29f, w * 0.33f, h * 0.33f, w * 0.315f, h * 0.42f); cubicTo(w * 0.3f, h * 0.53f, w * 0.31f, h * 0.6f, w * 0.275f, h * 0.68f)
+            cubicTo(w * 0.21f, h * 0.54f, w * 0.21f, h * 0.14f, w * 0.5f, h * 0.13f); cubicTo(w * 0.79f, h * 0.14f, w * 0.79f, h * 0.54f, w * 0.725f, h * 0.68f)
+            cubicTo(w * 0.69f, h * 0.6f, w * 0.71f, h * 0.5f, w * 0.685f, h * 0.4f); cubicTo(w * 0.62f, h * 0.35f, w * 0.52f, h * 0.31f, w * 0.44f, h * 0.2f); close()
+        }, hair)
+        HairStyle.BOB -> drawPath(Path().apply {
+            // A straight fringe above the eyebrows.
+            moveTo(w * 0.315f, h * 0.335f); quadraticTo(w * 0.5f, h * 0.3f, w * 0.685f, h * 0.335f); cubicTo(w * 0.7f, h * 0.43f, w * 0.7f, h * 0.52f, w * 0.68f, h * 0.6f)
+            quadraticTo(w * 0.76f, h * 0.61f, w * 0.76f, h * 0.5f); cubicTo(w * 0.78f, h * 0.26f, w * 0.69f, h * 0.13f, w * 0.5f, h * 0.13f)
+            cubicTo(w * 0.31f, h * 0.13f, w * 0.22f, h * 0.26f, w * 0.24f, h * 0.5f); quadraticTo(w * 0.24f, h * 0.61f, w * 0.32f, h * 0.6f)
+            cubicTo(w * 0.3f, h * 0.52f, w * 0.3f, h * 0.43f, w * 0.315f, h * 0.335f); close()
+        }, hair)
+        HairStyle.WAVY -> bothSides(w, hair) {
+            // A middle parting with waves on both sides.
+            moveTo(w * 0.5f, h * 0.13f); cubicTo(w * 0.69f, h * 0.11f, w * 0.77f, h * 0.24f, w * 0.745f, h * 0.36f); cubicTo(w * 0.79f, h * 0.43f, w * 0.735f, h * 0.49f, w * 0.75f, h * 0.57f)
+            cubicTo(w * 0.69f, h * 0.53f, w * 0.71f, h * 0.44f, w * 0.68f, h * 0.38f); cubicTo(w * 0.6f, h * 0.36f, w * 0.53f, h * 0.29f, w * 0.5f, h * 0.2f); close()
+        }
+        HairStyle.CURLY -> for (i in 0..6) drawCircle(hair, w * 0.062f, Offset(w * (0.33f + i * 0.0567f), h * (0.255f - 0.055f * sin(PI * i / 6).toFloat())))
+        HairStyle.BUN -> {
+            drawCircle(hair, w * 0.085f, Offset(w * 0.5f, h * 0.105f)); drawCircle(shadeOf(hair, 0.35f), w * 0.05f, Offset(w * 0.5f, h * 0.105f), style = Stroke(w * 0.008f))
+            drawPath(Path().apply {
+                moveTo(w * 0.293f, h * 0.41f); cubicTo(w * 0.27f, h * 0.24f, w * 0.36f, h * 0.135f, w * 0.5f, h * 0.135f); cubicTo(w * 0.64f, h * 0.135f, w * 0.73f, h * 0.24f, w * 0.707f, h * 0.41f)
+                cubicTo(w * 0.69f, h * 0.29f, w * 0.6f, h * 0.25f, w * 0.5f, h * 0.25f); cubicTo(w * 0.4f, h * 0.25f, w * 0.31f, h * 0.29f, w * 0.293f, h * 0.41f); close()
+            }, hair)
+        }
+        HairStyle.BALD_BEARD -> {
+            // Side hair, and a trimmed beard that leaves the mouth free.
+            bothSides(w, hair) { moveTo(w * 0.69f, h * 0.29f); quadraticTo(w * 0.735f, h * 0.35f, w * 0.707f, h * 0.44f); lineTo(w * 0.69f, h * 0.42f); close() }
+            drawPath(Path().apply {
+                moveTo(w * 0.302f, h * 0.44f); cubicTo(w * 0.305f, h * 0.56f, w * 0.345f, h * 0.62f, w * 0.41f, h * 0.655f); cubicTo(w * 0.455f, h * 0.69f, w * 0.545f, h * 0.69f, w * 0.59f, h * 0.655f)
+                cubicTo(w * 0.655f, h * 0.62f, w * 0.695f, h * 0.56f, w * 0.698f, h * 0.44f); cubicTo(w * 0.67f, h * 0.49f, w * 0.64f, h * 0.505f, w * 0.585f, h * 0.51f)
+                quadraticTo(w * 0.5f, h * 0.495f, w * 0.415f, h * 0.51f); cubicTo(w * 0.36f, h * 0.505f, w * 0.33f, h * 0.49f, w * 0.302f, h * 0.44f); close()
+                // The mouth's opening.
+                moveTo(w * 0.42f, h * 0.55f); quadraticTo(w * 0.5f, h * 0.505f, w * 0.58f, h * 0.55f); quadraticTo(w * 0.5f, h * 0.625f, w * 0.42f, h * 0.55f); close()
+                fillType = androidx.compose.ui.graphics.PathFillType.EvenOdd
+            }, hair)
+        }
+        HairStyle.HIJAB -> drawPath(Path().apply {
+            // Cloth around the face; the face shows through the opening.
+            moveTo(w * 0.5f, h * 0.12f); cubicTo(w * 0.7f, h * 0.12f, w * 0.775f, h * 0.28f, w * 0.755f, h * 0.45f); cubicTo(w * 0.745f, h * 0.6f, w * 0.68f, h * 0.71f, w * 0.5f, h * 0.73f)
+            cubicTo(w * 0.32f, h * 0.71f, w * 0.255f, h * 0.6f, w * 0.245f, h * 0.45f); cubicTo(w * 0.225f, h * 0.28f, w * 0.3f, h * 0.12f, w * 0.5f, h * 0.12f); close()
+            moveTo(w * 0.5f, h * 0.255f); cubicTo(w * 0.61f, h * 0.255f, w * 0.672f, h * 0.31f, w * 0.672f, h * 0.41f); cubicTo(w * 0.672f, h * 0.52f, w * 0.62f, h * 0.63f, w * 0.5f, h * 0.64f)
+            cubicTo(w * 0.38f, h * 0.63f, w * 0.328f, h * 0.52f, w * 0.328f, h * 0.41f); cubicTo(w * 0.328f, h * 0.31f, w * 0.39f, h * 0.255f, w * 0.5f, h * 0.255f); close()
+            fillType = androidx.compose.ui.graphics.PathFillType.EvenOdd
+        }, Color(spec.accentColor))
+    }
+}
+
 private fun DrawScope.drawHead(
     spec: AvatarSpec, skin: Color, w: Float, h: Float, state: AvatarState, mood: AvatarMood, blink: Boolean,
     mouth: MouthShape?, level: Float, audioDriven: Boolean, t: Float,
 ) {
-    // Hair behind the face for long styles.
     val hair = Color(spec.hairColor)
-    when (spec.hairStyle) {
-        HairStyle.LONG, HairStyle.WAVY -> drawRoundRect(hair, Offset(w * 0.24f, h * 0.2f), Size(w * 0.52f, h * 0.52f), CornerRadius(w * 0.2f))
-        HairStyle.BOB -> drawRoundRect(hair, Offset(w * 0.25f, h * 0.18f), Size(w * 0.5f, h * 0.42f), CornerRadius(w * 0.18f))
-        else -> {}
+    val shade = shadeOf(skin)
+    if (spec.hairStyle != HairStyle.HIJAB) for (side in SIDES) {
+        drawOval(skin, Offset(w * (0.5f + side * 0.2f - 0.03f), h * 0.39f), Size(w * 0.06f, h * 0.1f))
+        drawOval(shade, Offset(w * (0.5f + side * 0.2f - 0.013f), h * 0.415f), Size(w * 0.026f, h * 0.05f))
     }
-    // Face.
-    drawOval(skin, topLeft = Offset(w * 0.3f, h * 0.2f), size = Size(w * 0.4f, h * 0.46f))
-    // Hair on top.
-    when (spec.hairStyle) {
-        HairStyle.SHORT -> drawArc(hair, 180f, 180f, true, Offset(w * 0.29f, h * 0.16f), Size(w * 0.42f, h * 0.26f))
-        HairStyle.LONG, HairStyle.BOB -> drawArc(hair, 180f, 180f, true, Offset(w * 0.28f, h * 0.15f), Size(w * 0.44f, h * 0.28f))
-        HairStyle.WAVY -> for (i in 0..3) drawCircle(hair, w * 0.09f, Offset(w * (0.34f + i * 0.105f), h * 0.23f))
-        HairStyle.CURLY -> for (i in 0..4) drawCircle(hair, w * 0.075f, Offset(w * (0.32f + i * 0.09f), h * 0.2f + (i % 2) * h * 0.02f))
-        HairStyle.BUN -> { drawCircle(hair, w * 0.09f, Offset(w * 0.5f, h * 0.12f)); drawArc(hair, 180f, 180f, true, Offset(w * 0.29f, h * 0.16f), Size(w * 0.42f, h * 0.24f)) }
-        HairStyle.BALD_BEARD -> drawArc(hair, 0f, 180f, true, Offset(w * 0.32f, h * 0.42f), Size(w * 0.36f, h * 0.24f))
-    }
+    drawPath(facePath(w, h), skin)
+    drawFrontHair(spec, hair, w, h)
+    // The nose is one line, in the skin's own shade.
+    drawPath(Path().apply { moveTo(w * 0.503f, h * 0.44f); quadraticTo(w * 0.478f, h * 0.492f, w * 0.508f, h * 0.496f) }, shade, style = Stroke(w * 0.012f, cap = StrokeCap.Round))
     // Eyes: look up while thinking, slightly toward the learner while listening; blink now and then.
     val eyeY = h * when { mood == AvatarMood.THINKING -> 0.40f; mood == AvatarMood.SURPRISED -> 0.415f; else -> 0.42f }
     val gaze = if (state == AvatarState.LISTENING) w * 0.006f else 0f
@@ -211,16 +345,27 @@ private fun DrawScope.drawHead(
         val lift = when (mood) { AvatarMood.SURPRISED -> 0.03f; AvatarMood.HAPPY -> 0.012f; else -> 0f }
         val innerLift = when (mood) { AvatarMood.ENCOURAGING -> 0.012f; AvatarMood.THINKING -> if (x < 0.5f) 0.02f else -0.004f; else -> 0f }
         val by = eyeY - h * (0.055f + lift)
-        drawLine(browColor, Offset(c.x - w * 0.035f * inner, by), Offset(c.x + w * 0.03f * inner, by - h * innerLift), w * 0.014f, cap = StrokeCap.Round)
+        // Thicker towards the nose, ending in a point.
+        val outer = Offset(c.x - w * 0.042f * inner, by + h * 0.006f); val nose = Offset(c.x + w * 0.03f * inner, by - h * innerLift)
+        drawPath(Path().apply {
+            moveTo(outer.x, outer.y)
+            quadraticTo(c.x - w * 0.01f * inner, minOf(outer.y, nose.y) - h * 0.02f, nose.x, nose.y - h * 0.007f)
+            lineTo(nose.x, nose.y + h * 0.008f)
+            quadraticTo(c.x - w * 0.01f * inner, minOf(outer.y, nose.y) - h * 0.003f, outer.x, outer.y)
+            close()
+        }, browColor)
     }
     if (spec.accessory == Accessory.GLASSES) {
         val g = Stroke(w * 0.012f)
-        drawCircle(Color(0xFF2B2B2B), w * 0.05f, Offset(w * 0.43f, eyeY), style = g)
-        drawCircle(Color(0xFF2B2B2B), w * 0.05f, Offset(w * 0.57f, eyeY), style = g)
-        drawLine(Color(0xFF2B2B2B), Offset(w * 0.48f, eyeY), Offset(w * 0.52f, eyeY), w * 0.012f)
+        for (x in listOf(0.43f, 0.57f)) {
+            drawRoundRect(Color.White.copy(alpha = 0.16f), Offset(w * (x - 0.054f), eyeY - h * 0.042f), Size(w * 0.108f, h * 0.088f), CornerRadius(w * 0.035f))
+            drawRoundRect(FRAME, Offset(w * (x - 0.054f), eyeY - h * 0.042f), Size(w * 0.108f, h * 0.088f), CornerRadius(w * 0.035f), style = g)
+        }
+        drawLine(FRAME, Offset(w * 0.484f, eyeY - h * 0.008f), Offset(w * 0.516f, eyeY - h * 0.008f), w * 0.012f)
+        for (side in SIDES) drawLine(FRAME, Offset(w * (0.5f + side * 0.124f), eyeY - h * 0.01f), Offset(w * (0.5f + side * 0.195f), eyeY), w * 0.01f)
     }
-    if (spec.accessory == Accessory.EARRINGS) {
-        drawCircle(Color(0xFFE6B422), w * 0.018f, Offset(w * 0.305f, h * 0.5f)); drawCircle(Color(0xFFE6B422), w * 0.018f, Offset(w * 0.695f, h * 0.5f))
+    if (spec.accessory == Accessory.EARRINGS && spec.hairStyle != HairStyle.HIJAB) {
+        for (side in SIDES) drawCircle(GOLD, w * 0.017f, Offset(w * (0.5f + side * 0.205f), h * 0.505f))
     }
     if (mood == AvatarMood.HAPPY) {
         drawCircle(Color(0xFFE57373).copy(alpha = 0.28f), w * 0.035f, Offset(w * 0.38f, h * 0.5f))
@@ -248,9 +393,11 @@ private fun DrawScope.drawHead(
     }
     if (spec.accessory == Accessory.HEADPHONES) {
         val s = Stroke(w * 0.035f, cap = StrokeCap.Round)
-        drawArc(Color(0xFF263238), 190f, 160f, false, Offset(w * 0.26f, h * 0.14f), Size(w * 0.48f, h * 0.4f), style = s)
-        drawRoundRect(Color(0xFF263238), Offset(w * 0.25f, h * 0.36f), Size(w * 0.07f, h * 0.12f), CornerRadius(w * 0.03f))
-        drawRoundRect(Color(0xFF263238), Offset(w * 0.68f, h * 0.36f), Size(w * 0.07f, h * 0.12f), CornerRadius(w * 0.03f))
+        drawArc(FRAME, 188f, 164f, false, Offset(w * 0.255f, h * 0.1f), Size(w * 0.49f, h * 0.6f), style = s)
+        for (side in SIDES) {
+            drawRoundRect(FRAME, Offset(w * (0.5f + side * 0.235f - 0.037f), h * 0.36f), Size(w * 0.074f, h * 0.14f), CornerRadius(w * 0.032f))
+            drawRoundRect(Color(spec.accentColor), Offset(w * (0.5f + side * 0.245f - 0.016f), h * 0.39f), Size(w * 0.032f, h * 0.08f), CornerRadius(w * 0.016f))
+        }
     }
 }
 

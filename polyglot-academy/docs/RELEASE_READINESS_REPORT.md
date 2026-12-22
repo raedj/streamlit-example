@@ -1,5 +1,7 @@
 # Release Readiness Report — 2026-12-18
 
+> **Superseded on 2026-12-22** by `advisory-board/18-PRODUCTION-READINESS-CHECKLIST.md`, which is kept up to date. This file describes 2026-12-18.
+
 **Verdict: NOT READY FOR PUBLIC RELEASE.** The app builds and runs, but its voice and on-device AI features have not been checked on a real phone, there is no signing key, and the owner has not decided whether to publish (ADVISORY_BOARD REC-024).
 
 Test and artifact numbers below come from `tools/state_report.py` (see `docs/PROJECT_STATE.json`). The earlier version of this report (2026-10-25, "no APK has been built") is out of date.
