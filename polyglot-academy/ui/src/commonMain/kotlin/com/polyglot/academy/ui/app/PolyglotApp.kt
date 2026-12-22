@@ -2,7 +2,7 @@ package com.polyglot.academy.ui.app
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.rememberTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -33,10 +33,18 @@ import com.polyglot.academy.ui.i18n.LocalStrings
 import com.polyglot.academy.ui.i18n.Localizer
 import com.polyglot.academy.ui.navigation.Navigator
 import com.polyglot.academy.ui.navigation.Route
+import kotlinx.coroutines.flow.Flow
 
 /** System back integration (Android back gesture); no-op on platforms without one. */
 @Composable
 expect fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit)
+
+/**
+ * System back with its gesture (MOT-15): [onBack] collects how far the finger has moved (0 to 1). The flow ends
+ * normally when the learner goes back and is cancelled when they change their mind. The back button gives an empty flow.
+ */
+@Composable
+expect fun PlatformBackGesture(enabled: Boolean, onBack: suspend (progress: Flow<Float>) -> Unit)
 
 /**
  * Root of the application UI. Profile and settings are observed from the database so every
@@ -109,23 +117,33 @@ private fun MainShell(nav: Navigator) {
     androidx.compose.runtime.LaunchedEffect(screen) { platformUi.screenShown(screen) }
     val motion = PolyglotTheme.motion
     val reduced = motion.reduced
-    PlatformBackHandler(enabled = nav.handlesSystemBack) { nav.systemBack() }
+    val screens = remember(nav) { StackTransition(nav.stack.toList()) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    PlatformBackGesture(enabled = nav.handlesSystemBack) { progress ->
+        screens.follow(progress, nav.backTarget, preview = !reduced, scope) { nav.systemBack() }
+    }
+    val stack = nav.stack.toList()
+    androidx.compose.runtime.LaunchedEffect(screens, stack) { screens.show(stack) }
     val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
     // The whole stack is the state, so the direction is known: deeper slides in from the reading side,
     // back slides the other way, and a tab switch only fades.
-    AnimatedContent(
-        targetState = nav.stack.toList(),
+    rememberTransition(screens.state, label = "route").AnimatedContent(
         contentKey = { it.last() },
         transitionSpec = {
             val depth = targetState.size.compareTo(initialState.size)
             val sign = depth * (if (rtl) -1 else 1)
             when {
+                // The finger moves the leaving screen off the previous one, which waits underneath, slightly dimmed.
+                screens.gesture -> ContentTransform(
+                    fadeIn(motion.tween(MotionToken.MEDIUM), initialAlpha = 0.6f),
+                    androidx.compose.animation.slideOutHorizontally(motion.tween(MotionToken.MEDIUM)) { if (rtl) -it else it },
+                    targetContentZIndex = -1f, sizeTransform = null,
+                )
                 reduced -> ContentTransform(fadeIn(motion.tween(MotionToken.SHORT)), fadeOut(motion.tween(MotionToken.SHORT)))
                 depth == 0 -> fadeIn(motion.tween(MotionToken.SHORT)) togetherWith fadeOut(motion.tween(MotionToken.MICRO))
                 else -> (fadeIn(motion.tween(MotionToken.SHORT)) + slideInHorizontally(motion.tween(MotionToken.MEDIUM)) { sign * it / 12 }) togetherWith
                     (fadeOut(motion.tween(MotionToken.MICRO)) + androidx.compose.animation.slideOutHorizontally(motion.tween(MotionToken.MEDIUM)) { -sign * it / 24 })
             }
         },
-        label = "route",
-    ) { stack -> RouteContent(stack.last()) }
+    ) { shown -> RouteContent(shown.last()) }
 }

@@ -26,7 +26,7 @@ coroutines 1.11.0 and serialization 1.12.0. The shared modules moved from `com.a
 `androidTarget()` to `com.android.kotlin.multiplatform.library` (configured in
 `gradle/android-library.gradle` under `kotlin { android { } }`), and the app uses AGP's built-in
 Kotlin instead of the Kotlin Android plugin; no transition flags are left. compileSdk is 37 because
-the Compose 1.12 AndroidX libraries require it; targetSdk stays 35, so runtime behaviour on newer
+the Compose 1.12 AndroidX libraries require it; targetSdk stayed 35 until 2026-12-22 (36 since, NEW-07), so runtime behaviour on newer
 Android versions is unchanged.
 
 ## ADR-003 SQLDelight instead of Room

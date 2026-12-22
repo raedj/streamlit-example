@@ -9,7 +9,7 @@ plugins {
 
 android {
     namespace = "com.polyglot.academy.android"
-    // Compose 1.12 libraries require compiling against API 37; the app still targets API 35.
+    // Compose 1.12 libraries require compiling against API 37; the app targets API 36.
     compileSdk = 37
     // On-device transcription (whisper.cpp) is built from src/main/cpp.
     ndkVersion = "28.2.13676358"
@@ -17,7 +17,8 @@ android {
     defaultConfig {
         applicationId = "com.polyglot.academy"
         minSdk = 26
-        targetSdk = 35
+        // Google Play has required API 36 for new apps and updates since 2026-08-31 (NEW-07, checked 2026-12-22).
+        targetSdk = 36
         // Every build gets a higher version code (minutes since 2026-01-01 UTC), so a newer APK always installs over
         // an older one and Android refuses to put an older build over newer data (ENG-03). -Ppolyglot.versionCode=N overrides it.
         versionCode = providers.gradleProperty("polyglot.versionCode").orNull?.toInt()
@@ -33,12 +34,19 @@ android {
         // (core AppEdition), so frozen languages never reach a phone by accident. -Ppolyglot.trial=false builds the full app.
         buildConfigField("boolean", "TRIAL", (providers.gradleProperty("polyglot.trial").orNull != "false").toString())
     }
+    // The release key lives outside the repository: its four values come from ~/.gradle/gradle.properties or the
+    // environment (docs/BUILD_AND_RELEASE.md). Without them the release APK is built unsigned, as before.
+    val signing = listOf("POLYGLOT_STORE_FILE", "POLYGLOT_STORE_PASSWORD", "POLYGLOT_KEY_ALIAS", "POLYGLOT_KEY_PASSWORD")
+        .map { (providers.gradleProperty(it).orNull ?: providers.environmentVariable(it).orNull)?.takeIf(String::isNotBlank) }
+    val releaseKey = if (signing.any { it == null }) null else signingConfigs.create("release") {
+        storeFile = file(signing[0]!!); storePassword = signing[1]; keyAlias = signing[2]; keyPassword = signing[3]
+    }
     buildTypes {
         release {
+            signingConfig = releaseKey
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // Signing: configure via environment/keystore outside the repository (docs/BUILD_AND_RELEASE.md).
         }
         // A release build, signed with the debug key and profileable, for :benchmark only (ENG-19).
         create("benchmark") {

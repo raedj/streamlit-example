@@ -22,6 +22,8 @@ class Navigator(initial: List<Route> = listOf(Route.TabRoot(Tab.HOME))) {
     /** System back (UX-01): a deeper screen pops, another tab's root goes to Home, and only Home's root leaves the app. */
     val handlesSystemBack: Boolean get() = stack.size > 1 || current != Route.TabRoot(Tab.HOME) && current is Route.TabRoot
     fun systemBack() { if (!pop()) home() }
+    /** The stack [systemBack] leads to, so the back gesture can show where it goes before it happens (MOT-15). */
+    val backTarget: List<Route> get() = if (stack.size > 1) stack.dropLast(1) else listOf(Route.TabRoot(Tab.HOME))
 
     companion object {
         val saver: Saver<Navigator, List<String>> = Saver(

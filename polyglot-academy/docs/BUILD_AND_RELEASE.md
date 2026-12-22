@@ -1,8 +1,8 @@
 # Build and Release
 
 ## Identity
-- Application id: `com.polyglot.academy` · versionCode 1 · versionName 0.1.0
-- minSdk 26 · targetSdk 35 · compileSdk 37 · JVM target 17
+- Application id: `com.polyglot.academy` · versionCode: minutes since 2026-01-01 UTC · versionName 0.1.0
+- minSdk 26 · targetSdk 36 (Google Play requires it since 2026-08-31) · compileSdk 37 · JVM target 17
 - Toolchain: Gradle 9.8.2 (wrapper), Kotlin 2.4.21, Compose Multiplatform 1.12.2, AGP 9.5.0 (verified 2026-10-31: build, tests, debug and release APKs)
 
 ## Prerequisites
@@ -62,16 +62,20 @@ Expect some first-compile issues in `androidApp` and `androidMain` (type-checked
 adb install -r androidApp/build/outputs/apk/debug/androidApp-debug.apk
 ```
 
-## Release signing (not configured)
-Create a keystore outside the repository and pass it through Gradle properties or environment
-variables, e.g. in `~/.gradle/gradle.properties`:
+## Release signing (needs the owner's key)
+Create the key once, outside the repository. `keytool` asks for the passwords itself; do not put them on the command line:
+```bash
+keytool -genkeypair -v -keystore /secure/polyglot.jks -alias polyglot -keyalg RSA -keysize 4096 -validity 10000
+```
+Keep a second copy somewhere safe: without this file and its password the app can never be updated under the same key.
+Then give the build its four values, in `~/.gradle/gradle.properties` or as environment variables:
 ```
 POLYGLOT_STORE_FILE=/secure/polyglot.jks
 POLYGLOT_STORE_PASSWORD=…
 POLYGLOT_KEY_ALIAS=polyglot
 POLYGLOT_KEY_PASSWORD=…
 ```
-then add a `signingConfigs.release` block reading those properties. Never commit keystores
+`androidApp/build.gradle.kts` reads them; when one is missing the release APK is built unsigned. Never commit keystores
 (`*.jks`, `*.keystore` are git-ignored). Build with `./gradlew -Ppolyglot.android=true :androidApp:bundleRelease`.
 
 ## Google Play testing requirement
