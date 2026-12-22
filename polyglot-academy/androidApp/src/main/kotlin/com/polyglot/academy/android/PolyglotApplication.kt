@@ -20,6 +20,8 @@ class PolyglotApplication : Application() {
         private set
     lateinit var platform: AndroidPlatformServices
         private set
+    lateinit var backup: com.polyglot.academy.core.service.BackupService
+        private set
     // A failure in background work is recorded instead of taking the whole process down.
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, e -> CrashFiles.record(this, e, fatal = false) })
 
@@ -37,10 +39,14 @@ class PolyglotApplication : Application() {
         java.io.File(cacheDir, "media").deleteRecursively()
         val store = SqlStore(createAndroidDriver(this), Dispatchers.IO)
         services = AppServices(store, platform, defaultHttpClient(), edition = if (BuildConfig.TRIAL) AppEdition.TRIAL else AppEdition.FULL)
-        // Keep the optional, secret-free backup file in sync with the learner's choice.
+        // The optional, secret-free backup file (ENG-09): written when the learner leaves the app and the data
+        // changed (MainActivity.onStop), or when they turn it on; never just because the process started, which
+        // also happens for the widget, reminders and background sync.
+        backup = com.polyglot.academy.core.service.BackupService(store, BackupFiles.of(this))
         appScope.launch {
+            var first = true
             store.settings.map { it.privacy.includeInBackup }.distinctUntilChanged().collect { enabled ->
-                BackupFiles.update(this@PolyglotApplication, if (enabled) store.exportJson(includeConversations = false, includeNotes = false) else null)
+                if (first) { first = false; backup.onStart(enabled) } else backup.onSettingChanged(enabled)
             }
         }
         // Background sync follows the setting; turning it off or disconnecting cancels the job.
@@ -87,6 +93,13 @@ object CrashFiles {
 }
 
 object BackupFiles {
+    fun of(context: android.content.Context) = object : com.polyglot.academy.core.service.BackupFile {
+        override suspend fun read(): String? = kotlinx.coroutines.withContext(Dispatchers.IO) {
+            java.io.File(java.io.File(context.filesDir, "backup"), "learning-data.json").takeIf { it.exists() }?.readText()
+        }
+        override suspend fun write(json: String?) = kotlinx.coroutines.withContext(Dispatchers.IO) { update(context, json) }
+    }
+
     fun update(context: android.content.Context, json: String?) {
         val dir = java.io.File(context.filesDir, "backup")
         val f = java.io.File(dir, "learning-data.json")

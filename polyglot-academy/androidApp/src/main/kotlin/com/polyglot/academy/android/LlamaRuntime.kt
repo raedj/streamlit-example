@@ -6,8 +6,6 @@ import com.polyglot.academy.core.localai.LocalModelSpec
 import com.polyglot.academy.core.localai.LocalRuntime
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -29,8 +27,8 @@ class LlamaRuntime(private val context: Context) : LocalLlmRuntime {
     companion object { const val CONTEXT_TOKENS = 2048 }
 
     override val runtime = LocalRuntime.LLAMA_CPP_GGUF
-    private val lock = Mutex()
-    private var loaded: Pair<String, Long>? = null
+    // One model at a time, used and freed under one lock (ENG-06).
+    private val slot = com.polyglot.academy.core.localai.ModelSlot<Long>(free = LlamaNative::free, cancel = LlamaNative::cancel)
 
     private fun file(model: LocalModelSpec) = File(context.noBackupFilesDir, "llm/${model.fileName}")
 
@@ -39,15 +37,15 @@ class LlamaRuntime(private val context: Context) : LocalLlmRuntime {
     override suspend fun download(model: LocalModelSpec, onProgress: (Float) -> Unit): Result<Unit> =
         ModelDownload.fetch(model.downloadUrl, model.sizeBytes, model.sha256, file(model), onProgress)
 
-    override fun delete(model: LocalModelSpec) {
-        loaded?.takeIf { it.first == model.id }?.let { (_, handle) -> LlamaNative.free(handle); loaded = null }
-        file(model).delete()
+    override suspend fun delete(model: LocalModelSpec) {
+        slot.release(model.id)
+        withContext(Dispatchers.IO) { file(model).delete() }
     }
 
     override suspend fun chat(model: LocalModelSpec, messages: List<Pair<String, String>>, maxTokens: Int, temperature: Float): String =
-        lock.withLock {
-            withContext(Dispatchers.Default) {
-                val handle = handleFor(model)
+        // Loading takes seconds, so it runs off the main thread too.
+        withContext(Dispatchers.Default) {
+            slot.use(model.id, { load(model) }) { handle ->
                 // Leaving the screen cancels the coroutine; the native loop stops at the next token.
                 suspendCancellableCoroutine { cont ->
                     cont.invokeOnCancellation { LlamaNative.cancel(handle) }
@@ -61,13 +59,11 @@ class LlamaRuntime(private val context: Context) : LocalLlmRuntime {
             }
         }
 
-    private fun handleFor(model: LocalModelSpec): Long {
-        loaded?.let { (id, handle) -> if (id == model.id) return handle else { LlamaNative.free(handle); loaded = null } }
+    private fun load(model: LocalModelSpec): Long {
         check(isDownloaded(model)) { "model not downloaded" }
         val threads = Runtime.getRuntime().availableProcessors().coerceIn(2, 4)
         val handle = LlamaNative.load(file(model).path, CONTEXT_TOKENS, threads)
         check(handle != 0L) { "model could not be loaded" }
-        loaded = model.id to handle
         return handle
     }
 }

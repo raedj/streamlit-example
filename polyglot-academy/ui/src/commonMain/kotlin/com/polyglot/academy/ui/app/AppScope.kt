@@ -44,6 +44,12 @@ interface PlatformUi {
     val canTakePhoto: Boolean get() = false
     /** Takes a photo with the system camera app: JPEG bytes, upright and scaled for reading text, or null if cancelled. */
     suspend fun takePhoto(): ByteArray? = null
+    /**
+     * A photo the camera app returned after Android had closed this screen or the whole app meanwhile (ENG-12),
+     * so the request that waited for it is gone; the app opens it for import instead of dropping it.
+     */
+    val recoveredPhoto: kotlinx.coroutines.flow.StateFlow<ByteArray?> get() = NoRecoveredPhoto
+    fun clearRecoveredPhoto() {}
     /** Decodes an image for display, or null when the format is not readable. */
     fun decodeImage(bytes: ByteArray): androidx.compose.ui.graphics.ImageBitmap? = null
     /** Turns the image [quarterTurns] times clockwise, then keeps [crop] of the turned image; JPEG bytes, or null on failure. */
@@ -51,6 +57,8 @@ interface PlatformUi {
     /** Plays a short mono 16-bit sound (the answer cues) without waiting for it; silent where unsupported. */
     fun playPcm(samples: ShortArray, sampleRate: Int) {}
 }
+
+private val NoRecoveredPhoto: kotlinx.coroutines.flow.StateFlow<ByteArray?> = kotlinx.coroutines.flow.MutableStateFlow(null)
 
 object NoopPlatformUi : PlatformUi {
     override val canPickFiles = false

@@ -584,50 +584,40 @@ class SqlStore(
     override suspend fun importJson(json: String): RestoreReport = withContext(io) {
         moveLegacyLists()
         if (json.length > MAX_IMPORT_CHARS) throw RestoreException("file_too_large")
-        val root = runCatching { storeJson.parseToJsonElement(json) as JsonObject }.getOrNull() ?: throw RestoreException("not_json")
-        if ((root["format"] as? JsonPrimitive)?.content != EXPORT_FORMAT) throw RestoreException("not_an_export")
-        val version = (root["version"] as? JsonPrimitive)?.content?.toIntOrNull() ?: throw RestoreException("no_version")
+        val file = ExportReader.read(json) ?: throw RestoreException("not_json")
+        if (file.format != EXPORT_FORMAT) throw RestoreException("not_an_export")
+        val version = file.version ?: throw RestoreException("no_version")
         if (version > EXPORT_VERSION) throw RestoreException("newer_version")
         val counts = linkedMapOf<String, Int>()
         var skipped = 0
-        fun <T> list(key: String, ser: kotlinx.serialization.KSerializer<T>): List<T> {
-            val a = root[key] as? JsonArray ?: return emptyList()
-            val out = a.mapNotNull { el -> runCatching { storeJson.decodeFromJsonElement(ser, el) }.getOrNull() }
-            skipped += a.size - out.size
-            counts[key] = out.size
-            return out
-        }
-        val profile = root["profile"]?.let { runCatching { storeJson.decodeFromJsonElement(LearnerProfile.serializer(), it) }.getOrNull() }
-        val settings = root["settings"]?.let { runCatching { storeJson.decodeFromJsonElement(AppSettings.serializer(), it) }.getOrNull() }
+        fun <T> list(key: String): List<T> = file.list<T>(key).also { counts[key] = it.size; skipped += file.skipped[key] ?: 0 }
+        val profile = file.profile?.let { runCatching { storeJson.decodeFromJsonElement(LearnerProfile.serializer(), it) }.getOrNull() }
+        val settings = file.settings?.let { runCatching { storeJson.decodeFromJsonElement(AppSettings.serializer(), it) }.getOrNull() }
         // v3 keeps these records in their own sections; v1 and v2 had them inside the settings.
-        val hasActivity = listOf("contentReports", "lessonFeedback", "usageDays", "cloudDays").any { it in root }
+        val hasActivity = listOf("contentReports", "lessonFeedback", "usageDays", "cloudDays").any { it in file }
         val activity = if (hasActivity) LegacyLists(
-            contentReports = list("contentReports", com.polyglot.academy.core.model.ContentReport.serializer()),
-            lessonFeedback = list("lessonFeedback", com.polyglot.academy.core.model.LessonFeedback.serializer()),
-            usageLog = LegacyUsageLog(root["usageDays"]?.let { runCatching { storeJson.decodeFromJsonElement(usageDaysSerializer, it) }.getOrNull() }.orEmpty()),
-            cloudBudget = LegacyCloudBudget(root["cloudDays"]?.let { runCatching { storeJson.decodeFromJsonElement(cloudDaysSerializer, it) }.getOrNull() }.orEmpty()),
-        ) else root["settings"]?.let { runCatching { storeJson.decodeFromJsonElement(LegacyLists.serializer(), it) }.getOrNull() }
-        val lessons = list("lessonProgress", LessonProgress.serializer())
-        val reviews = list("reviewStates", ReviewState.serializer())
-        val vocab = list("userVocabulary", VocabularyItem.serializer())
-        val mistakes = list("mistakes", Mistake.serializer())
+            contentReports = list("contentReports"),
+            lessonFeedback = list("lessonFeedback"),
+            usageLog = LegacyUsageLog(file.usageDays.orEmpty()),
+            cloudBudget = LegacyCloudBudget(file.cloudDays.orEmpty()),
+        ) else file.settings?.let { runCatching { storeJson.decodeFromJsonElement(LegacyLists.serializer(), it) }.getOrNull() }
+        val lessons = list<LessonProgress>("lessonProgress")
+        val reviews = list<ReviewState>("reviewStates")
+        val vocab = list<VocabularyItem>("userVocabulary")
+        val mistakes = list<Mistake>("mistakes")
         // v1 wrote reduced assessment/phrase/note objects; those are skipped rather than guessed.
-        val assessments = if (version >= 2) list("assessments", AssessmentResult.serializer()) else emptyList()
-        val phrases = if (version >= 2) list("savedPhrases", SavedPhrase.serializer()) else emptyList()
-        val notes = if (version >= 2) list("notes", Note.serializer()) else emptyList()
-        val attempts = list("attempts", ExerciseAttempt.serializer())
-        val sessions = list("sessions", StudySession.serializer())
-        val achievements = list("achievements", Achievement.serializer())
-        val bookmarks = list("bookmarks", Bookmark.serializer())
-        val stories = list("stories", ReadingPassage.serializer())
-        val conversations = list("conversations", Conversation.serializer())
-        val turns = list("conversationTurns", ConversationTurn.serializer())
-        val logs = (root["reviewLogs"] as? JsonArray).orEmpty().mapNotNull { el ->
-            runCatching {
-                val o = el as JsonObject
-                storeJson.decodeFromJsonElement(ReviewLog.serializer(), o.getValue("log")) to (o.getValue("language") as JsonPrimitive).content
-            }.getOrNull()
-        }.also { counts["reviewLogs"] = it.size }
+        val assessments = if (version >= 2) list<AssessmentResult>("assessments") else emptyList()
+        val phrases = if (version >= 2) list<SavedPhrase>("savedPhrases") else emptyList()
+        val notes = if (version >= 2) list<Note>("notes") else emptyList()
+        val attempts = list<ExerciseAttempt>("attempts")
+        val sessions = list<StudySession>("sessions")
+        val achievements = list<Achievement>("achievements")
+        val bookmarks = list<Bookmark>("bookmarks")
+        val stories = list<ReadingPassage>("stories")
+        val conversations = list<Conversation>("conversations")
+        val turns = list<ConversationTurn>("conversationTurns")
+        val logs = file.list<ExportedLog>("reviewLogs").map { it.log to it.language }.also { counts["reviewLogs"] = it.size }
+        val root = file
         db.transaction {
             // Replace only what an export can contain. AI provider settings and imported materials are never
             // exported, and conversations or notes are kept when the file was made without them.

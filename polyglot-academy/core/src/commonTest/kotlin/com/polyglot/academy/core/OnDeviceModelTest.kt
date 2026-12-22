@@ -31,7 +31,7 @@ class OnDeviceModelTest {
         override val runtime = LocalRuntime.LLAMA_CPP_GGUF
         override fun isDownloaded(model: LocalModelSpec) = downloaded
         override suspend fun download(model: LocalModelSpec, onProgress: (Float) -> Unit) = Result.success(Unit)
-        override fun delete(model: LocalModelSpec) { downloaded = false }
+        override suspend fun delete(model: LocalModelSpec) { downloaded = false }
         override suspend fun chat(model: LocalModelSpec, messages: List<Pair<String, String>>, maxTokens: Int, temperature: Float): String {
             asked += messages; return " ¡Hola! "
         }

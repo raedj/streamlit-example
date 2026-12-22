@@ -24,6 +24,8 @@ import com.polyglot.academy.ui.app.PolyglotApp
 import com.polyglot.academy.ui.feature.me.CropRect
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -38,7 +40,24 @@ class MainActivity : ComponentActivity(), PlatformUi {
     private val createLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { createResult?.complete(it) }
     private var photoResult: CompletableDeferred<Boolean>? = null
     // The system camera app writes the photo into the app's cache; no camera permission is declared or needed.
-    private val photoLauncher = registerForActivityResult(ActivityResultContracts.TakePicture()) { photoResult?.complete(it) }
+    private val photoLauncher = registerForActivityResult(ActivityResultContracts.TakePicture()) { taken ->
+        val waiting = photoResult
+        // Nothing waits when Android closed this activity, or the whole app, while the camera was open (ENG-12):
+        // the photo is still in the camera file, so it is handed to the app instead of being lost.
+        if (waiting != null) waiting.complete(taken) else if (taken) recoverPhoto()
+    }
+    private val recovered = kotlinx.coroutines.flow.MutableStateFlow<ByteArray?>(null)
+    override val recoveredPhoto: kotlinx.coroutines.flow.StateFlow<ByteArray?> get() = recovered
+    override fun clearRecoveredPhoto() { recovered.value = null }
+
+    private fun cameraFile() = File(cacheDir, "camera").resolve("photo.jpg")
+
+    private fun recoverPhoto() {
+        lifecycleScope.launch(Dispatchers.Default) {
+            val file = cameraFile()
+            try { if (file.exists()) recovered.value = AndroidImages.fromCamera(file) } finally { file.delete() }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -53,6 +72,8 @@ class MainActivity : ComponentActivity(), PlatformUi {
     override fun onStop() {
         super.onStop()
         StudyWidget.refresh(this)
+        // The backup file follows the data when the learner leaves, not at every start of the process (ENG-09).
+        if (!isChangingConfigurations) (application as PolyglotApplication).let { app -> app.appScope.launch { app.backup.onAppHidden() } }
     }
 
     private suspend fun request(permission: String): Boolean {
@@ -144,10 +165,10 @@ class MainActivity : ComponentActivity(), PlatformUi {
             Intent(MediaStore.ACTION_IMAGE_CAPTURE).resolveActivity(packageManager) != null
 
     override suspend fun takePhoto(): ByteArray? {
-        val file = withContext(Dispatchers.IO) { File(cacheDir, "camera").apply { mkdirs() }.resolve("photo.jpg").apply { delete() } }
+        val file = withContext(Dispatchers.IO) { cameraFile().apply { parentFile?.mkdirs(); delete() } }
         val d = CompletableDeferred<Boolean>().also { photoResult = it }
         photoLauncher.launch(FileProvider.getUriForFile(this, "$packageName.files", file))
-        val taken = d.await()
+        val taken = try { d.await() } finally { photoResult = null }
         // The full-size camera file is removed at once; only the scaled copy stays, in memory.
         return withContext(Dispatchers.Default) { try { if (taken) AndroidImages.fromCamera(file) else null } finally { file.delete() } }
     }

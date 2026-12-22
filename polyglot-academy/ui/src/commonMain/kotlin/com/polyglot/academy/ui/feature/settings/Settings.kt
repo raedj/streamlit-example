@@ -700,9 +700,11 @@ private fun LocalModelsPage() {
                     }, Modifier.fillMaxWidth(), enabled = trying == null)
                     tryResult?.takeIf { it.first == m.id }?.let { Text(it.second, style = MaterialTheme.typography.bodySmall) }
                     QuietButton(s[K.LOCAL_DELETE], {
-                        runtime.delete(m)
-                        if (inUse) scope.launch { app.services.store.setPreferred(null) }
-                        version++
+                        scope.launch {
+                            runtime.delete(m)
+                            if (inUse) app.services.store.setPreferred(null)
+                            version++
+                        }
                     }, color = c.error)
                 }
             }

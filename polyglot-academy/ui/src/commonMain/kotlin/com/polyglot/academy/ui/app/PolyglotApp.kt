@@ -92,6 +92,18 @@ fun PolyglotApp(services: AppServices, platformUi: PlatformUi, initialStack: Lis
 @Composable
 private fun MainShell(nav: Navigator) {
     com.polyglot.academy.ui.designsystem.MotionProbe("shell")
+    val platformUi = LocalApp.current.platformUi
+    // A photo that came back after Android closed the app while the camera was open opens for import (ENG-12).
+    androidx.compose.runtime.LaunchedEffect(platformUi) {
+        platformUi.recoveredPhoto.collect { bytes ->
+            if (bytes != null) {
+                platformUi.clearRecoveredPhoto()
+                com.polyglot.academy.ui.feature.me.PendingPhoto.bytes = bytes
+                if (nav.stack.last() == Route.PhotoImport) nav.pop()
+                nav.push(Route.PhotoImport)
+            }
+        }
+    }
     val motion = PolyglotTheme.motion
     val reduced = motion.reduced
     PlatformBackHandler(enabled = nav.handlesSystemBack) { nav.systemBack() }

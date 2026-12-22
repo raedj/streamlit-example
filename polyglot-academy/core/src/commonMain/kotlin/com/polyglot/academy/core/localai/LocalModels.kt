@@ -68,7 +68,8 @@ interface LocalLlmRuntime {
     fun isDownloaded(model: LocalModelSpec): Boolean
     /** Downloads and checks the model (size and SHA-256); [onProgress] gets 0..1. */
     suspend fun download(model: LocalModelSpec, onProgress: (Float) -> Unit): Result<Unit>
-    fun delete(model: LocalModelSpec)
+    /** Stops an answer of [model] in progress and frees it before the file is removed (ENG-06). */
+    suspend fun delete(model: LocalModelSpec)
     /** [messages] are (role, content) pairs, system first; returns the answer, or throws. */
     suspend fun chat(model: LocalModelSpec, messages: List<Pair<String, String>>, maxTokens: Int, temperature: Float): String
 }

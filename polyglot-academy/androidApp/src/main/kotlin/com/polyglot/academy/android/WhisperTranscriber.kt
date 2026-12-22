@@ -84,7 +84,8 @@ class WhisperTranscriber(private val context: Context) : DeviceTranscriber {
             var rate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
             var channels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
             var floatPcm = false
-            var mono = FloatArray(rate * 30)
+            // Resampled to 16 kHz as it is decoded, so the file never sits in memory at its own rate (ENG-07).
+            var resampler: com.polyglot.academy.core.media.StreamingResampler? = null
             var count = 0
             var truncated = false
             val info = MediaCodec.BufferInfo()
@@ -115,12 +116,13 @@ class WhisperTranscriber(private val context: Context) : DeviceTranscriber {
                             buf.position(info.offset); buf.limit(info.offset + info.size)
                             val frames = info.size / ((if (floatPcm) 4 else 2) * channels)
                             val limit = maxSeconds * rate
+                            val out = resampler ?: com.polyglot.academy.core.media.StreamingResampler(rate, RATE).also { resampler = it }
                             for (k in 0 until frames) {
                                 if (count >= limit) { truncated = true; break }
                                 var sum = 0f
                                 repeat(channels) { sum += if (floatPcm) buf.float else buf.short / 32768f }
-                                if (count == mono.size) mono = mono.copyOf(mono.size * 2)
-                                mono[count++] = sum / channels
+                                out.push(sum / channels)
+                                count++
                             }
                             codec.releaseOutputBuffer(o, false)
                             if (truncated || info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) outputDone = true
@@ -130,24 +132,10 @@ class WhisperTranscriber(private val context: Context) : DeviceTranscriber {
             } finally {
                 runCatching { codec.stop() }; codec.release()
             }
-            return resample(mono, count, rate) to truncated
+            return (resampler?.finish() ?: FloatArray(0)) to truncated
         } finally {
             extractor.release()
         }
     }
 
-    /** Linear resampling to 16 kHz (enough for speech recognition). */
-    private fun resample(src: FloatArray, count: Int, rate: Int): FloatArray {
-        if (rate == RATE) return src.copyOf(count)
-        val out = FloatArray((count.toLong() * RATE / rate).toInt())
-        val step = rate.toDouble() / RATE
-        for (i in out.indices) {
-            val pos = i * step
-            val j = pos.toInt().coerceAtMost(count - 1)
-            val next = (j + 1).coerceAtMost(count - 1)
-            val f = (pos - j).toFloat()
-            out[i] = src[j] * (1 - f) + src[next] * f
-        }
-        return out
-    }
 }
