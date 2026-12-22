@@ -96,6 +96,7 @@ class AndroidPlatformServices(private val context: Context) : PlatformServices {
 
     override val platformName: String get() = "Android ${Build.VERSION.RELEASE}"
     override val plainHttpOnlyToThisDevice = true
+    override suspend fun deleteBackupCopy() = withContext(Dispatchers.IO) { BackupFiles.update(context, null) }
     override val canSyncInBackground = true
     override val hasHomeWidget = true
     override fun crashJournal(): String? = CrashFiles.read(context)

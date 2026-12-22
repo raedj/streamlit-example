@@ -43,7 +43,8 @@ sealed class SyncError(message: String) : Exception(message) {
 object SyncEnvelope {
     const val FORMAT = "polyglot-academy-sync"
     const val VERSION = 1
-    const val ITERATIONS = 210_000
+    /** OWASP's figure for PBKDF2-HMAC-SHA256 (S-4). A file sealed with fewer still opens (its count is in the file) and is sealed again with this many at the next sync. */
+    const val ITERATIONS = 600_000
     private val aad = "$FORMAT/v$VERSION".encodeToByteArray()
     private val json = Json { ignoreUnknownKeys = true }
 

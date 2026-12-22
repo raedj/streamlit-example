@@ -1,5 +1,7 @@
 package com.polyglot.academy.core.service
 
+import kotlinx.coroutines.flow.first
+import com.polyglot.academy.core.model.AssessmentKind
 import com.polyglot.academy.core.assessment.DiagnosticSession
 import com.polyglot.academy.core.content.Curriculum
 import com.polyglot.academy.core.model.AssessmentResult
@@ -27,6 +29,18 @@ class AssessmentService(
         progress.saveAssessment(result)
         achievements.evaluateAssessment()
         return result
+    }
+
+    /**
+     * Saves a finished Word Check and gives the assessment achievement, as [finish] does (ARC-05: the screen
+     * used to save it itself and the achievement was never given). Returns the learner's first earlier Word
+     * Check, for the comparison on the result screen.
+     */
+    suspend fun recordWordCheck(result: AssessmentResult): AssessmentResult? {
+        val first = progress.assessments(result.language).first().filter { it.kind == AssessmentKind.PROGRESS_CHECK }.minByOrNull { it.takenAtMillis }
+        progress.saveAssessment(result)
+        achievements.evaluateAssessment()
+        return first
     }
 
     /** The learner may accept the estimate or choose a different starting level. */

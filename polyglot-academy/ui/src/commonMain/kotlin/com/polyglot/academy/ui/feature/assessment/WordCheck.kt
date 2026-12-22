@@ -19,7 +19,6 @@ import com.polyglot.academy.core.assessment.WordCheck
 import com.polyglot.academy.core.learning.AnswerChecker
 import com.polyglot.academy.core.learning.AnswerVerdict
 import com.polyglot.academy.core.learning.Recall
-import com.polyglot.academy.core.model.AssessmentKind
 import com.polyglot.academy.core.model.AssessmentResult
 import com.polyglot.academy.core.model.LanguageCode
 import com.polyglot.academy.core.util.toLocalDate
@@ -38,7 +37,6 @@ import com.polyglot.academy.ui.feature.lesson.RecallInput
 import com.polyglot.academy.ui.feature.practice.explainFor
 import com.polyglot.academy.ui.i18n.K
 import com.polyglot.academy.ui.i18n.LocalStrings
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /** Words from across the list, produced from their meaning. Nothing here is shown as right or wrong until the end. */
@@ -64,9 +62,7 @@ fun WordCheckScreen(language: LanguageCode) {
         if (index < list.lastIndex) { index++; shownAt = clock.nowMillis(); return }
         val finished = WordCheck.result(app.services.ids.newId("wordcheck"), language, clock.nowMillis(), answers)
         scope.launch {
-            val earlier = app.services.store.assessments(language).first().filter { it.kind == AssessmentKind.PROGRESS_CHECK }
-            first = earlier.minByOrNull { it.takenAtMillis }
-            app.services.store.saveAssessment(finished)
+            first = app.services.assessments.recordWordCheck(finished)
             result = finished
         }
     }

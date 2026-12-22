@@ -37,12 +37,19 @@ class BackupService(private val store: LearningStore, private val file: BackupFi
 
     private suspend fun writeIfChanged(force: Boolean) {
         if (!known) { written = file.read()?.let(::fingerprint); known = true }
-        val json = store.exportJson(includeConversations = false, includeNotes = false)
+        val json = withoutSyncAccount(store.exportJson(includeConversations = false, includeNotes = false))
         val fp = fingerprint(json)
         if (force || fp != written) { file.write(json); written = fp }
     }
 
     companion object {
+        /** The sync server address and user name are personal data and not needed to restore learning (S-6). */
+        fun withoutSyncAccount(export: String): String {
+            val o = runCatching { Json.parseToJsonElement(export).jsonObject }.getOrNull() ?: return export
+            val settings = o["settings"] as? JsonObject ?: return export
+            return JsonObject(o + ("settings" to JsonObject(settings - "sync"))).toString()
+        }
+
         /** The export without its time stamp, so the same data gives the same fingerprint. */
         fun fingerprint(export: String): String {
             val o = runCatching { Json.parseToJsonElement(export).jsonObject }.getOrNull() ?: return ""

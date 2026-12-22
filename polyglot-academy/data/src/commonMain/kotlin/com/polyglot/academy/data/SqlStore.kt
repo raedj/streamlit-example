@@ -92,7 +92,7 @@ private fun Boolean.toLong() = if (this) 1L else 0L
  * thread never touches storage.
  */
 class SqlStore(
-    driver: SqlDriver,
+    private val driver: SqlDriver,
     private val io: CoroutineContext,
     private val zone: TimeZone = TimeZone.currentSystemDefault(),
     private val clock: com.polyglot.academy.core.util.TimeSource = com.polyglot.academy.core.util.TimeSource.System,
@@ -696,6 +696,9 @@ class SqlStore(
             aq.deleteAllReports(); aq.deleteAllFeedback(); aq.deleteAllUsage(); aq.deleteAllCloudDays()
             kv.deleteAllValues()
         }
+        // Deleted rows stay readable in free pages until the file is rebuilt (S-3).
+        driver.execute(null, "VACUUM", 0)
+        Unit
     }
 
     override suspend fun deleteConversations() = withContext(io) { cq.deleteAllConversations() }

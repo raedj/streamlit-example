@@ -1300,7 +1300,7 @@ internal object EnglishStrings {
         K.SET_DELETE_CONV to "Delete all conversations",
         K.SET_DELETE_MATERIALS to "Delete all imported material",
         K.SET_DELETE_ALL to "Delete all my data",
-        K.SET_DELETE_ALL_BODY to "This removes your profile, progress, reviews, conversations, notes, imported material, saved API keys and reminders from this device. It can't be undone.",
+        K.SET_DELETE_ALL_BODY to "This removes your profile, progress, reviews, conversations, notes, imported material, saved API keys, reminders and the backup file from this device. It can't be undone. A copy you synced to your own server stays there; delete it on the server.",
         K.SET_DELETE_CONFIRM to "Delete",
         K.SET_DELETED to "Deleted",
         K.SET_PERMISSIONS to "Permissions explained",

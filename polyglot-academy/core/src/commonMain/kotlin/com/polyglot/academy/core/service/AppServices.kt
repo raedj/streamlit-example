@@ -35,6 +35,8 @@ interface PlatformServices {
     /** Schedules or cancels the daily reminder. Returns false when the platform refuses (e.g. permission denied). */
     suspend fun scheduleReminder(enabled: Boolean, hour: Int, minute: Int, days: Set<Int>): Boolean
     val platformName: String
+    /** Deletes the optional backup file, which holds a copy of the learning data (S-3). */
+    suspend fun deleteBackupCopy() {}
     /** Android allows plain http only to this device itself (network_security_config), so a server on another computer needs HTTPS (BUG-12). */
     val plainHttpOnlyToThisDevice: Boolean get() = false
 
@@ -152,6 +154,7 @@ class AppServices(
     /** Erases all stored data, credentials and the reminder schedule. */
     suspend fun deleteEverything() {
         store.deleteAllData()
+        platform.deleteBackupCopy()
         platform.secrets.keys().forEach { platform.secrets.remove(it) }
         platform.scheduleReminder(false, 0, 0, emptySet())
         platform.clearCrashJournal()
