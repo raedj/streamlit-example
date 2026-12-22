@@ -43,8 +43,8 @@ class LlamaRuntime(private val context: Context) : LocalLlmRuntime {
     }
 
     override suspend fun chat(model: LocalModelSpec, messages: List<Pair<String, String>>, maxTokens: Int, temperature: Float): String =
-        // Loading takes seconds, so it runs off the main thread too.
-        withContext(Dispatchers.Default) {
+        // Loading takes seconds, so it runs off the main thread too, on the engine's own thread (ENG-21).
+        withContext(NativeDispatchers.llama) {
             slot.use(model.id, { load(model) }) { handle ->
                 // Leaving the screen cancels the coroutine; the native loop stops at the next token.
                 suspendCancellableCoroutine { cont ->

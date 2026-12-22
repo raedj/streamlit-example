@@ -164,7 +164,8 @@ private fun LessonPlayer(lesson: Lesson, restart: Boolean, onRetry: () -> Unit) 
     DisposableEffect(lessonId) { onDispose { speaker.stop() } }
 
     fun exit() {
-        if (summary == null && index in 1..lesson.exercises.lastIndex) scope.launch { services.study.saveResumePoint(lesson, index) }
+        // Written in the app's scope: this screen's scope ends with the pop below, possibly before the write (BUG-16).
+        if (summary == null && index in 1..lesson.exercises.lastIndex) services.durable.launch { services.study.saveResumePoint(lesson, index) }
         app.nav.pop()
     }
     PlatformBackHandler(enabled = summary == null) { confirmExit = true }

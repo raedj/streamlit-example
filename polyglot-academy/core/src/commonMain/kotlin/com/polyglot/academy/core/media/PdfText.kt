@@ -21,6 +21,8 @@ sealed interface PdfTextResult {
  */
 object PdfTextExtractor {
     private const val MAX_STREAM = 64 * 1024 * 1024
+    /** All the streams of one file together may expand to this much; the rest of the file is not read (ENG-22). */
+    private const val MAX_TOTAL = 96L * 1024 * 1024
     private const val MAX_FORM_DEPTH = 6
 
     fun extract(bytes: ByteArray, maxChars: Int = 2_000_000): PdfTextResult {
@@ -30,7 +32,7 @@ object PdfTextExtractor {
         val pages = doc.pages()
         val out = StringBuilder()
         for (page in pages) {
-            if (out.length >= maxChars) break
+            if (out.length >= maxChars || doc.exhausted) break
             val sb = StringBuilder()
             val resources = page.resources
             val contents = when (val c = doc.resolve(page.dict["Contents"])) {
@@ -39,7 +41,7 @@ object PdfTextExtractor {
                 else -> emptyList()
             }
             // Content arrays may split one stream anywhere, so they are interpreted as one.
-            val data = contents.mapNotNull { doc.decode(it) }.fold(ByteArray(0)) { acc, b -> acc + b + byteArrayOf(10) }
+            val data = joinLines(contents.mapNotNull { doc.decodeOnce(it) })
             TextInterpreter(doc, sb).run(data, resources, 0)
             val pageText = tidy(sb.toString())
             if (pageText.isNotBlank()) {
@@ -49,6 +51,14 @@ object PdfTextExtractor {
         }
         val text = out.toString().take(maxChars).trim()
         return if (text.isEmpty()) PdfTextResult.NoText else PdfTextResult.Text(text, pages.size)
+    }
+
+    /** The parts with a line break after each, copied once. */
+    private fun joinLines(parts: List<ByteArray>): ByteArray {
+        val out = ByteArray(parts.sumOf { it.size + 1 })
+        var at = 0
+        for (p in parts) { p.copyInto(out, at); at += p.size; out[at++] = 10 }
+        return out
     }
 
     private fun startsWithPdf(b: ByteArray): Boolean {
@@ -81,13 +91,20 @@ object PdfTextExtractor {
 
     internal class PdfDocument(private val objects: Map<Int, PObj>, val encrypted: Boolean) {
         private val decoded = HashMap<PStream, ByteArray?>()
+        private var expanded = 0L
+        /** True once the file's streams have expanded to [MAX_TOTAL]; nothing more is decoded. */
+        val exhausted: Boolean get() = expanded >= MAX_TOTAL
 
         fun resolve(o: PObj?, depth: Int = 0): PObj? = if (o is PRef && depth < 32) resolve(objects[o.num], depth + 1) else o
         fun dict(o: PObj?): PDict? = when (val r = resolve(o)) { is PDict -> r; is PStream -> r.dict; else -> null }
 
         fun decode(s: PStream): ByteArray? = decoded.getOrPut(s) { decodeStream(s) }
 
+        /** A page's content: read when needed and not kept, so a long file does not hold every page at once. */
+        fun decodeOnce(s: PStream): ByteArray? = decoded[s] ?: decodeStream(s)
+
         private fun decodeStream(s: PStream): ByteArray? {
+            if (exhausted) return null
             val filters = when (val f = resolve(s.dict["Filter"])) {
                 is PName -> listOf(f.v)
                 is PArr -> f.items.mapNotNull { (resolve(it) as? PName)?.v }
@@ -96,7 +113,7 @@ object PdfTextExtractor {
             var data = s.raw
             for (f in filters) {
                 data = when (f) {
-                    "FlateDecode", "Fl" -> inflateZlib(data, MAX_STREAM) ?: return null
+                    "FlateDecode", "Fl" -> inflateZlib(data, minOf(MAX_STREAM.toLong(), MAX_TOTAL - expanded).toInt()) ?: return null
                     "ASCIIHexDecode", "AHx" -> asciiHex(data)
                     "ASCII85Decode", "A85" -> ascii85(data) ?: return null
                     else -> return null // image codecs, LZW, crypt: not text content
@@ -108,6 +125,7 @@ object PdfTextExtractor {
                 val columns = (resolve(parms?.get("Columns")) as? PNum)?.v?.toInt() ?: 1
                 data = pngUnpredict(data, columns)
             }
+            expanded += data.size
             return data
         }
 

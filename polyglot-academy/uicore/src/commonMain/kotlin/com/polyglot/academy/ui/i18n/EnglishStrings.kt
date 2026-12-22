@@ -1412,6 +1412,7 @@ internal object EnglishStrings {
         K.LIVE_ERR_DAILY_LIMIT to "Today's limit for live calls is used up. It resets tomorrow, or you can change it with the AI providers.",
         K.PROV_ERROR_COPIED to "Copied. Keys are removed from the text; paste it in your report.",
         K.PROV_LOCAL_404 to "the server answered, but not at {0}, or it does not have the model \"{1}\". For Ollama the address is http://<computer>:11434/v1 and the model must be pulled first (ollama pull {1}); for LM Studio http://<computer>:1234/v1.",
+        K.PROV_LOCAL_404_PHONE to "the server answered, but not at {0}, or it does not have the model \"{1}\" (for Ollama: ollama pull {1}). On this phone a server on another computer must use an https:// address; plain http works only for a server on the phone itself (http://127.0.0.1:11434/v1).",
         K.PROV_MAKE_PREFERRED to "Make preferred",
         K.PROV_IS_PREFERRED to "This is your preferred provider",
         K.PROV_PRIVACY_CLOUD to "Messages you send to the tutor go to {0}'s servers and are handled under their terms.",

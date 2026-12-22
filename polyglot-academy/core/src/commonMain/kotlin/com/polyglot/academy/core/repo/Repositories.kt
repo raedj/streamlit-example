@@ -123,6 +123,8 @@ interface ProviderConfigRepository {
     val configs: Flow<Map<ProviderId, ProviderConfig>>
     suspend fun current(): Map<ProviderId, ProviderConfig>
     suspend fun save(config: ProviderConfig)
+    /** Reads, changes and writes one provider's settings in one transaction, so parallel changes are not lost (ARC-06). */
+    suspend fun update(id: ProviderId, change: (ProviderConfig) -> ProviderConfig)
     val preferredProvider: Flow<ProviderId?>
     suspend fun setPreferred(id: ProviderId?)
 }

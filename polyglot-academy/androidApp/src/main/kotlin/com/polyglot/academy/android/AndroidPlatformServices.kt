@@ -95,6 +95,7 @@ class AndroidPlatformServices(private val context: Context) : PlatformServices {
         Reminders.schedule(context, enabled, hour, minute, days)
 
     override val platformName: String get() = "Android ${Build.VERSION.RELEASE}"
+    override val plainHttpOnlyToThisDevice = true
     override val canSyncInBackground = true
     override val hasHomeWidget = true
     override fun crashJournal(): String? = CrashFiles.read(context)

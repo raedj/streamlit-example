@@ -51,7 +51,7 @@ class WhisperTranscriber(private val context: Context) : DeviceTranscriber {
     override fun deleteModel() { model.delete() }
 
     override suspend fun transcribe(source: String, language: LanguageCode, onStage: (TranscriptionStage) -> Unit): TranscriptionResult =
-        withContext(Dispatchers.Default) {
+        withContext(NativeDispatchers.whisper) {
             if (!isModelReady()) return@withContext TranscriptionResult.ModelMissing
             onStage(TranscriptionStage.DECODING)
             val decoded = runCatching { decode(source, DeviceTranscriber.MAX_MINUTES * 60) }.getOrNull() ?: return@withContext TranscriptionResult.Unreadable

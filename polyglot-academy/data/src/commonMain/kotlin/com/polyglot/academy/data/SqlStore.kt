@@ -55,6 +55,7 @@ import com.polyglot.academy.data.db.PolyglotDatabase
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -412,6 +413,18 @@ class SqlStore(
         lq.upsertProviderConfig(config.id.name, storeJson.encodeToString(ProviderConfig.serializer(), config))
     }
 
+    // Writes that every AI request makes at once (provider counters, the day's cloud use) take this lock, so they
+    // never overlap: one JDBC connection can be shared by several threads, and SQLDelight's transaction
+    // bookkeeping is not safe for that.
+    private val requestWrites = kotlinx.coroutines.sync.Mutex()
+
+    override suspend fun update(id: ProviderId, change: (ProviderConfig) -> ProviderConfig) = requestWrites.withLock { withContext(io) {
+        db.transaction {
+            val next = change(mapConfigs(lq.allProviderConfigs().executeAsList()).getValue(id))
+            lq.upsertProviderConfig(id.name, storeJson.encodeToString(ProviderConfig.serializer(), next))
+        }
+    } }
+
     override val preferredProvider: Flow<ProviderId?> =
         kv.getValue(KEY_PREFERRED_PROVIDER).asFlow().mapToOneOrNull(io).map { v -> v?.let { runCatching { ProviderId.valueOf(it) }.getOrNull() } }
 
@@ -527,12 +540,12 @@ class SqlStore(
     override val cloudDays: Flow<Map<String, com.polyglot.academy.core.ai.CloudDay>> =
         afterMove(aq.cloudDays().asFlow().mapToList(io).map { l -> l.associate { it.day to mapCloud(it) } })
     override suspend fun cloudDay(day: String) = activityIo { aq.cloudDay(day).executeAsOneOrNull()?.let(::mapCloud) ?: com.polyglot.academy.core.ai.CloudDay() }
-    override suspend fun updateCloudDay(day: String, keepDays: Int, change: (com.polyglot.academy.core.ai.CloudDay) -> com.polyglot.academy.core.ai.CloudDay) = activityIo {
+    override suspend fun updateCloudDay(day: String, keepDays: Int, change: (com.polyglot.academy.core.ai.CloudDay) -> com.polyglot.academy.core.ai.CloudDay) = requestWrites.withLock { activityIo {
         db.transaction {
             putCloud(day, change(aq.cloudDay(day).executeAsOneOrNull()?.let(::mapCloud) ?: com.polyglot.academy.core.ai.CloudDay()))
             aq.keepNewestCloudDays(keepDays.toLong())
         }
-    }
+    } }
 
     // ---------------- Lifecycle ----------------
     override suspend fun exportJson(includeConversations: Boolean, includeNotes: Boolean, includeActivity: Boolean): String = withContext(io) {

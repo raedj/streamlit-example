@@ -522,7 +522,8 @@ fun ProviderDetailScreen(id: ProviderId) {
             return when (e) {
                 is AiError.InvalidResponse -> if ("404" !in e.message.orEmpty()) e.message.orEmpty()
                     // HTTP 404 from a local server: the address or the model name is wrong, not the network.
-                    else if (id == ProviderId.LOCAL_SERVER) s.f(K.PROV_LOCAL_404, cleanBase() ?: d.defaultBaseUrl.orEmpty(), chosen)
+                    else if (id == ProviderId.LOCAL_SERVER) s.f(if (app.services.platform.plainHttpOnlyToThisDevice) K.PROV_LOCAL_404_PHONE else K.PROV_LOCAL_404,
+                        cleanBase() ?: d.defaultBaseUrl.orEmpty(), chosen)
                     else s.f(K.PROV_ERR_MODEL, chosen)
                 is AiError.Authentication -> s.f(K.PROV_ERR_AUTH, name)
                 // The exception type says which step failed: finding the server, reaching it, or securing the connection.

@@ -23,6 +23,7 @@ import com.polyglot.academy.core.ai.SecretRedactor
 import com.polyglot.academy.core.model.DataCategory
 import com.polyglot.academy.core.repo.ProfileRepository
 import com.polyglot.academy.core.repo.ProviderConfigRepository
+import kotlinx.coroutines.sync.withLock
 import com.polyglot.academy.core.repo.SecretStore
 import com.polyglot.academy.core.util.TimeSource
 import kotlinx.coroutines.flow.first
@@ -55,8 +56,7 @@ class ProviderService(
         val clean = com.polyglot.academy.core.ai.ApiKeyText.clean(key)
         if (clean.isEmpty()) secrets.remove(secretKeyFor(id)) else secrets.put(secretKeyFor(id), clean)
         // A new key invalidates the previous verification.
-        val cfg = configs.current().getValue(id)
-        configs.save(cfg.copy(lastTest = ConnectionStatus.NEVER_TESTED, lastErrorMessage = null))
+        configs.update(id) { it.copy(lastTest = ConnectionStatus.NEVER_TESTED, lastErrorMessage = null) }
     }
 
     suspend fun saveConfig(config: ProviderConfig) = configs.save(config)
@@ -92,7 +92,14 @@ class ProviderService(
         (providers[id] ?: throw com.polyglot.academy.core.ai.AiError.NotConfigured(id)).listModels()
     }
 
-    suspend fun execute(capability: AiCapability, request: ChatRequest, perItemCloudConsent: Boolean = false): AiOutcome {
+    /** Near the daily limit, requests run one at a time so several cannot pass the check together (BUG-11). */
+    private val nearLimit = kotlinx.coroutines.sync.Mutex()
+
+    suspend fun execute(capability: AiCapability, request: ChatRequest, perItemCloudConsent: Boolean = false): AiOutcome =
+        if (budgetStatus().tokensWarning) nearLimit.withLock { executeOnce(capability, request, perItemCloudConsent) }
+        else executeOnce(capability, request, perItemCloudConsent)
+
+    private suspend fun executeOnce(capability: AiCapability, request: ChatRequest, perItemCloudConsent: Boolean): AiOutcome {
         val ctx = routingContext(perItemCloudConsent, capability)
         val budget = budgetStatus()
         // Past the learner's daily limit, cloud providers are left out; a local server or on-device model may still answer.
@@ -101,9 +108,8 @@ class ProviderService(
         })
         val outcome = service.execute(capability, request, effective)
         if (outcome is AiOutcome.Success) {
-            val c = configs.current().getValue(outcome.response.providerId)
-            configs.save(c.copy(requestCount = c.requestCount + 1,
-                approxTokensUsed = c.approxTokensUsed + (outcome.response.inputTokens ?: 0) + (outcome.response.outputTokens ?: 0)))
+            configs.update(outcome.response.providerId) { c -> c.copy(requestCount = c.requestCount + 1,
+                approxTokensUsed = c.approxTokensUsed + (outcome.response.inputTokens ?: 0) + (outcome.response.outputTokens ?: 0)) }
             if (ProviderCatalog.of(outcome.response.providerId).location == ProviderLocation.CLOUD) {
                 val (tokens, estimated) = CloudBudgets.tokensOf(outcome.response, request)
                 activity.updateCloudDay(today(), CloudBudgets.KEEP_DAYS) { CloudBudgets.addRequest(it, tokens, estimated) }
@@ -135,12 +141,11 @@ class ProviderService(
         cachedConfigs = configs.current()
         val provider = providers[id] ?: return ConnectionTestResult(false, null, com.polyglot.academy.core.ai.AiError.NotConfigured(id), null)
         val result = provider.testConnection()
-        val cfg = configs.current().getValue(id)
-        configs.save(cfg.copy(
+        configs.update(id) { cfg -> cfg.copy(
             lastTest = if (result.ok) ConnectionStatus.VERIFIED else ConnectionStatus.FAILED,
             lastTestedAtMillis = clock.nowMillis(),
             lastErrorMessage = result.error?.message?.let(SecretRedactor::redact),
-        ))
+        ) }
         return result
     }
 }

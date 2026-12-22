@@ -35,6 +35,8 @@ interface PlatformServices {
     /** Schedules or cancels the daily reminder. Returns false when the platform refuses (e.g. permission denied). */
     suspend fun scheduleReminder(enabled: Boolean, hour: Int, minute: Int, days: Set<Int>): Boolean
     val platformName: String
+    /** Android allows plain http only to this device itself (network_security_config), so a server on another computer needs HTTPS (BUG-12). */
+    val plainHttpOnlyToThisDevice: Boolean get() = false
 
     /** Renders PDF pages as JPEG images for AI text recognition, or null when the platform has no renderer. */
     suspend fun renderPdfPages(pdf: ByteArray, maxPages: Int): List<OcrPage>? = null
@@ -80,6 +82,8 @@ class AppServices(
     syncRemoteFactory: ((String, String, String) -> com.polyglot.academy.core.sync.SyncRemote)? = null,
     val edition: AppEdition = AppEdition.FULL,
 ) {
+    /** Writes that must finish even when the screen that started them closes first (BUG-16). */
+    val durable: CoroutineScope = CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default)
     val scheduler = SpacedRepetitionScheduler()
     val achievements = AchievementService(store, store, clock)
     val study = StudyService(store, store, achievements, scheduler, clock, ids)
