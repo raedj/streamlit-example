@@ -41,5 +41,47 @@
         }
       }
     }
-  ]
+  ],
+  "timing": {
+    "_about": "ENG-19, MOT-06: checked with tools/perf_budget.py --timing on a Macrobenchmark run (benchmark/README.md). Frames: 90th percentile at most 12 ms, and 95th percentile of overrun at most 0 ms (jank at most 5%). The baseline profile should make cold start at least 15% faster.",
+    "frame_p90_ms_max": 12.0,
+    "frame_overrun_p95_ms_max": 0.0,
+    "profile_gain_min": 0.15,
+    "runs": [
+      {
+        "date": "2026-12-22",
+        "device": "emulator Polyglot_Test_API35 (x86_64, API 35), not a phone: numbers only comparable with the same emulator",
+        "build": "part 59, benchmark build (release code, debug signing)",
+        "cold_start_median_ms": {
+          "without_profile": [
+            1067,
+            1005
+          ],
+          "with_baseline_profile": [
+            1290,
+            1159
+          ]
+        },
+        "frames": {
+          "home": {
+            "p90_ms": 24.0,
+            "overrun_p95_ms": 15.1
+          },
+          "learn": {
+            "p90_ms": 19.4,
+            "overrun_p95_ms": 22.4
+          },
+          "practice": {
+            "p90_ms": 32.0,
+            "overrun_p95_ms": 26.9
+          },
+          "me": {
+            "p90_ms": 23.7,
+            "overrun_p95_ms": 22.1
+          }
+        },
+        "result": "Profile not faster on this emulator (two runs of 10; the runs with profile varied from 893 to 3004 ms). All four screens over the frame budget on the emulator. A phone run is still needed."
+      }
+    ]
+  }
 }

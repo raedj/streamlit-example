@@ -105,7 +105,7 @@ fun AppNavRail(current: Tab) {
                 selected = tab == current, onClick = { if (tab != current) app.nav.switchTab(tab) },
                 icon = { Icon(if (tab == current) icons.first else icons.second, contentDescription = null) },
                 label = { Text(s[key], maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center) },
-                modifier = Modifier.padding(vertical = 4.dp),
+                modifier = Modifier.padding(vertical = 4.dp).testTag("tab-${tab.name.lowercase()}"),
                 colors = NavigationRailItemDefaults.colors(selectedIconColor = c.onPrimaryContainer, selectedTextColor = c.textPrimary, indicatorColor = c.primaryContainer),
             )
         }
@@ -132,6 +132,8 @@ fun AppBottomBar(current: Tab) {
                         Text(s[key], maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     }
                 },
+                // The benchmark (ENG-19) finds the tabs by this tag, whatever the interface language.
+                modifier = Modifier.testTag("tab-${tab.name.lowercase()}"),
                 colors = NavigationBarItemDefaults.colors(selectedIconColor = c.onPrimaryContainer, selectedTextColor = c.textPrimary, indicatorColor = c.primaryContainer),
             )
         }

@@ -16,6 +16,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import com.polyglot.academy.ui.app.PickedFile
@@ -65,12 +67,22 @@ class MainActivity : ComponentActivity(), PlatformUi {
         val app = application as PolyglotApplication
         // A notification or the widget can open the due reviews or the next lesson directly (ADVISORY_BOARD REC-019).
         val start = if (savedInstanceState == null) com.polyglot.academy.ui.navigation.DeepLink.stack(intent?.getStringExtra(com.polyglot.academy.ui.navigation.DeepLink.EXTRA)) else null
-        setContent { PolyglotApp(app.services, this, start) }
+        setContent {
+            // Test tags become resource ids, so the benchmark finds the tabs whatever the language (ENG-19).
+            androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.semantics { testTagsAsResourceId = true }) {
+                PolyglotApp(app.services, this@MainActivity, start)
+            }
+        }
+        if (BuildConfig.DEBUG) frames = FrameTiming.start(this)
     }
+
+    private var frames: FrameTiming? = null
+    override fun screenShown(name: String) { if (frames != null) FrameTiming.screen(window.decorView, name) }
 
     /** Leaving the app is when progress has usually changed, so the widget is brought up to date. */
     override fun onStop() {
         super.onStop()
+        frames?.log()
         StudyWidget.refresh(this)
         // The backup file follows the data when the learner leaves, not at every start of the process (ENG-09).
         if (!isChangingConfigurations) (application as PolyglotApplication).let { app -> app.appScope.launch { app.backup.onAppHidden() } }

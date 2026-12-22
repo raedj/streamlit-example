@@ -74,6 +74,25 @@ class PerfBudgetTest(unittest.TestCase):
         self.assertEqual([], failures)
         self.assertIn('debug: not built, not checked', lines)
 
+    def test_frame_timing_is_judged_by_p90_and_overrun_and_startup_is_compared(self):
+        def frames(name, p90, over):
+            return {'className': 'x.FrameBenchmark', 'name': name, 'metrics': {'frameCount': {'median': 100}},
+                    'sampledMetrics': {'frameDurationCpuMs': {'P90': p90}, 'frameOverrunMs': {'P95': over}}}
+        def start(name, median):
+            return {'className': 'x.StartupBenchmark', 'name': name, 'metrics': {'timeToInitialDisplayMs': {'median': median}}}
+        data = {'benchmarks': [frames('home', 10.0, -2.0), frames('learn', 10.0, 3.0), frames('me', 13.0, -1.0),
+                               start('coldStartWithoutProfile', 1000.0), start('coldStartWithBaselineProfile', 800.0)]}
+        lines, failures = pb.timing(data, {})
+        self.assertEqual(['FrameBenchmark.learn', 'FrameBenchmark.me'], failures)
+        self.assertIn('baseline profile: cold start +20% faster (target 15%)', lines)
+
+    def test_the_benchmark_build_is_not_size_checked(self):
+        fake_apk(self.apk)
+        other = os.path.join(self.tmp.name, 'androidApp', 'build', 'outputs', 'apk', 'benchmark')
+        os.makedirs(other)
+        fake_apk(os.path.join(other, 'androidApp-benchmark.apk'))
+        self.assertEqual(['debug'], list(pb.find_apks(self.tmp.name)))
+
     def test_a_file_that_is_not_dex_is_an_error(self):
         with zipfile.ZipFile(self.apk, 'w') as z:
             z.writestr('classes.dex', b'PK not a dex')

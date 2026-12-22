@@ -4,6 +4,7 @@
 Usage:
   python tools/perf_budget.py [BUILD_ROOT]                    check; exit 1 if a budget is exceeded
   python tools/perf_budget.py [BUILD_ROOT] --accept "reason"  record the measured values as the new baseline
+  python tools/perf_budget.py --timing FILE                    check a Macrobenchmark run (benchmark/README.md)
 
 BUILD_ROOT is the checkout that was built (default: this repository). For each APK under
 androidApp/build/outputs/apk/<variant>/ the script measures the file size, the number of dex files,
@@ -13,7 +14,8 @@ the check until someone accepts the new size with a reason, which is kept in the
 Pictures (image_asset_bytes) have a fixed limit instead, "max_bytes", which --accept does not raise (ART-17).
 Nothing is estimated: a variant that was not built is reported as missing, not passed.
 
-Start-up time and memory can only be measured on a phone: see docs/DEVICE_CHECKLIST_AR.md, item 1.6.
+Start-up and frame times are measured on a device by the :benchmark module (benchmark/README.md) and checked
+with --timing; memory still only on a phone: see docs/DEVICE_CHECKLIST_AR.md, item 1.6.
 """
 import datetime
 import glob
@@ -60,7 +62,10 @@ def find_apks(root):
     """Variant name ("debug", "release") -> APK path; the variant is the APK's folder name."""
     found = {}
     for path in sorted(glob.glob(os.path.join(root, 'androidApp', 'build', 'outputs', 'apk', '*', '*.apk'))):
-        found[os.path.basename(os.path.dirname(path))] = path
+        variant = os.path.basename(os.path.dirname(path))
+        # The benchmark build is the release build with debug signing, made only for timing (ENG-19).
+        if variant != 'benchmark':
+            found[variant] = path
     return found
 
 
@@ -99,6 +104,36 @@ def check(measured, budget):
     return lines, failures
 
 
+def timing(data, budget):
+    """Startup and frame results of a Macrobenchmark run (benchmark/README.md) against budget["timing"] (ENG-19, MOT-06).
+
+    A frame is janky when it overruns its deadline, so a jank share of at most 5% means the 95th percentile of
+    frameOverrunMs is not above 0. Startup is reported, not judged: its target is relative (with and without profile).
+    """
+    t = budget.get('timing', {})
+    p90_max = t.get('frame_p90_ms_max', 12.0)
+    overrun_p95_max = t.get('frame_overrun_p95_ms_max', 0.0)
+    lines, failures, startup = [], [], {}
+    for b in data.get('benchmarks', []):
+        name = b.get('className', '').split('.')[-1] + '.' + b.get('name', '')
+        metrics, sampled = b.get('metrics', {}), b.get('sampledMetrics', {})
+        if 'timeToInitialDisplayMs' in metrics:
+            median = metrics['timeToInitialDisplayMs']['median']
+            startup[b.get('name', '')] = median
+            lines.append(f'{name}: cold start median {median:.0f} ms')
+        if 'frameDurationCpuMs' in sampled:
+            p90 = sampled['frameDurationCpuMs']['P90']
+            over = sampled.get('frameOverrunMs', {}).get('P95')
+            ok = p90 <= p90_max and (over is None or over <= overrun_p95_max)
+            lines.append(f'{name}: frame P90 {p90:.1f} ms, overrun P95 {over:.1f} ms' + ('' if ok else '  OVER BUDGET'))
+            if not ok:
+                failures.append(name)
+    if 'coldStartWithoutProfile' in startup and 'coldStartWithBaselineProfile' in startup:
+        gain = 1 - startup['coldStartWithBaselineProfile'] / startup['coldStartWithoutProfile']
+        lines.append(f'baseline profile: cold start {gain * 100:+.0f}% faster (target {t.get("profile_gain_min", 0.15) * 100:.0f}%)')
+    return lines, failures
+
+
 def load_budget(path=BUDGET):
     if not os.path.exists(path):
         return {'max_growth': 0.10, 'baseline': {}, 'history': []}
@@ -123,6 +158,15 @@ def main(argv):
         i = args.index('--accept')
         reason = args[i + 1] if i + 1 < len(args) else ''
         del args[i:i + 2]
+    if '--timing' in args:
+        with io.open(args[args.index('--timing') + 1], encoding='utf-8') as f:
+            lines, failures = timing(json.load(f), load_budget())
+        print('\n'.join(lines))
+        if failures:
+            print('\nFrame budget exceeded: ' + ', '.join(failures))
+            return 1
+        print('\nWithin the frame budget.')
+        return 0
     root = os.path.abspath(args[0]) if args else REPO
     apks = find_apks(root)
     if not apks:

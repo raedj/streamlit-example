@@ -40,6 +40,13 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             // Signing: configure via environment/keystore outside the repository (docs/BUILD_AND_RELEASE.md).
         }
+        // A release build, signed with the debug key and profileable, for :benchmark only (ENG-19).
+        create("benchmark") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += "release"
+            proguardFiles("proguard-benchmark.pro")
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -63,6 +70,11 @@ kotlin {
     compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
 }
 
+// The benchmark build is made only for :benchmark (-Ppolyglot.benchmark=true), not by every build.
+androidComponents {
+    beforeVariants(selector().withBuildType("benchmark")) { it.enable = providers.gradleProperty("polyglot.benchmark").orNull == "true" }
+}
+
 dependencies {
     implementation(project(":ui"))
     implementation(libs.androidx.activity.compose)
@@ -70,4 +82,8 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.sqldelight.android.driver)
     implementation(libs.tesseract4android)
+    // Installs src/main/baseline-prof.txt at first start, also for an APK installed outside the Play Store (ENG-19).
+    implementation(libs.androidx.profileinstaller)
+    // Frame timing per screen, logged by debug builds only (MOT-06).
+    implementation(libs.androidx.metrics.performance)
 }

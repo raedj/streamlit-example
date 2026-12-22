@@ -50,6 +50,8 @@ interface PlatformUi {
      */
     val recoveredPhoto: kotlinx.coroutines.flow.StateFlow<ByteArray?> get() = NoRecoveredPhoto
     fun clearRecoveredPhoto() {}
+    /** The screen now on top, by its route's name; debug builds group frame timing by it (MOT-06). */
+    fun screenShown(name: String) {}
     /** Decodes an image for display, or null when the format is not readable. */
     fun decodeImage(bytes: ByteArray): androidx.compose.ui.graphics.ImageBitmap? = null
     /** Turns the image [quarterTurns] times clockwise, then keeps [crop] of the turned image; JPEG bytes, or null on failure. */

@@ -33,6 +33,9 @@ include(":uicore")
 include(":ui")
 include(":desktopApp")
 if (androidEnabled) include(":androidApp")
+// Startup and frame timing on a device or emulator, and the baseline profile (ENG-19, MOT-06; benchmark/README.md).
+// Only with -Ppolyglot.benchmark=true: it needs a release-like build, which the everyday build does not make.
+if (androidEnabled && providers.gradleProperty("polyglot.benchmark").orNull == "true") include(":benchmark")
 
 // Optional partial type-check of Android sources without Google Maven (tools/android-typecheck/README.md).
 if (providers.gradleProperty("polyglot.androidTypecheck").isPresent) {

@@ -104,6 +104,9 @@ private fun MainShell(nav: Navigator) {
             }
         }
     }
+    val top = nav.stack.last()
+    val screen = (top as? Route.TabRoot)?.tab?.name?.lowercase() ?: top::class.simpleName ?: "screen"
+    androidx.compose.runtime.LaunchedEffect(screen) { platformUi.screenShown(screen) }
     val motion = PolyglotTheme.motion
     val reduced = motion.reduced
     PlatformBackHandler(enabled = nav.handlesSystemBack) { nav.systemBack() }
