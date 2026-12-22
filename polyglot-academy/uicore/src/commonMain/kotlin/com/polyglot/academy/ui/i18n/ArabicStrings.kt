@@ -1353,6 +1353,7 @@ internal object ArabicStrings {
         K.PROV_ENABLED to "استخدام هذا المزوّد",
         K.PROV_API_KEY to "مفتاح API",
         K.PROV_KEY_SAVED to "يوجد مفتاح محفوظ (مخفي). أدخل مفتاحًا جديدًا لاستبداله.",
+        K.PROV_KEY_UNREADABLE to "تعذّرت قراءة المفتاح المحفوظ على هذا الجهاز (ربما أُعيد ضبط قفل الشاشة أو مخزن المفاتيح). أدخل المفتاح مرة أخرى.",
         K.PROV_KEY_SAVE to "حفظ المفتاح",
         K.PROV_KEY_REMOVE to "إزالة المفتاح",
         K.PROV_KEY_STORAGE to "طريقة التخزين: {0}",

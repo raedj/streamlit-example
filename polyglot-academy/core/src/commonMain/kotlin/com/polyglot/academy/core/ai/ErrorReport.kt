@@ -12,6 +12,8 @@ object ErrorReport {
         Regex("""(?i)(bearer\s+)[A-Za-z0-9._\-]{12,}"""),   // Authorization header values
         Regex("""(?i)((?:api[_-]?key|key|token|subscription-key)\s*[=:]\s*)[^\s&"',]+"""),
         Regex("""[A-Za-z0-9_\-]{32,}"""),                    // any other long token-like run
+        Regex("""sk-[A-Za-z0-9_\-]{8,}"""),                 // shorter keys of the same shape
+        Regex("""(?i)((?:authorization|x-api-key)\s*[:=]?\s*)[A-Za-z0-9._\-]{8,}"""),
     )
 
     fun redact(text: String): String = secretPatterns.fold(text) { acc, re ->

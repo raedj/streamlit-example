@@ -43,14 +43,7 @@ object PrivacyPolicy {
     }
 }
 
-/** Removes things that look like credentials from text that might be logged. */
+/** Removes things that look like credentials from text that might be logged or stored. The same rules as [ErrorReport.redact] (ENG-16). */
 object SecretRedactor {
-    private val patterns = listOf(
-        Regex("sk-[A-Za-z0-9_\\-]{8,}"),
-        Regex("sk-ant-[A-Za-z0-9_\\-]{8,}"),
-        Regex("AIza[0-9A-Za-z_\\-]{20,}"),
-        Regex("(?i)(api[-_ ]?key|authorization|x-api-key|bearer)\\s*[:=]?\\s*[A-Za-z0-9_\\-\\.]{8,}"),
-    )
-
-    fun redact(text: String): String = patterns.fold(text) { acc, r -> r.replace(acc, "[REDACTED]") }
+    fun redact(text: String): String = ErrorReport.redact(text)
 }

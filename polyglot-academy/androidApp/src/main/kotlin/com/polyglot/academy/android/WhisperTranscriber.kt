@@ -1,5 +1,6 @@
 package com.polyglot.academy.android
 
+import com.polyglot.academy.core.localai.SpeechModel
 import android.content.Context
 import android.media.AudioFormat
 import android.media.MediaCodec
@@ -30,9 +31,6 @@ internal object WhisperNative {
  */
 class WhisperTranscriber(private val context: Context) : DeviceTranscriber {
     companion object {
-        private const val MODEL_URL = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base-q5_1.bin"
-        private const val MODEL_SIZE = 59_707_625L
-        private const val MODEL_SHA256 = "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898"
         private const val RATE = 16_000
         private val codes = mapOf(
             LanguageCode.ENGLISH to "en", LanguageCode.MANDARIN to "zh", LanguageCode.SPANISH to "es", LanguageCode.FRENCH to "fr",
@@ -44,11 +42,11 @@ class WhisperTranscriber(private val context: Context) : DeviceTranscriber {
     private val model get() = File(context.noBackupFilesDir, "whisper/ggml-base-q5_1.bin")
 
     override val languages: Set<LanguageCode> = codes.keys
-    override val modelSizeBytes = MODEL_SIZE
-    override fun isModelReady() = model.length() == MODEL_SIZE
+    override val modelSizeBytes = SpeechModel.SIZE
+    override fun isModelReady() = model.length() == SpeechModel.SIZE
 
     override suspend fun downloadModel(onProgress: (Float) -> Unit): Result<Unit> =
-        ModelDownload.fetch(MODEL_URL, MODEL_SIZE, MODEL_SHA256, model, onProgress)
+        ModelDownload.fetch(SpeechModel.URL, SpeechModel.SIZE, SpeechModel.SHA256, model, onProgress)
 
     override fun deleteModel() { model.delete() }
 

@@ -86,4 +86,5 @@ dependencies {
     implementation(libs.androidx.profileinstaller)
     // Frame timing per screen, logged by debug builds only (MOT-06).
     implementation(libs.androidx.metrics.performance)
+    testImplementation(kotlin("test-junit"))
 }

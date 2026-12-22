@@ -48,6 +48,8 @@ class ProviderService(
     private val service by lazy { AiService(providers) }
 
     suspend fun hasKey(id: ProviderId) = !secrets.get(secretKeyFor(id)).isNullOrBlank()
+    /** A key was saved but this device can no longer decrypt it (its key store was reset); the learner must enter it again. */
+    suspend fun keyUnreadable(id: ProviderId) = secrets.read(secretKeyFor(id)) is com.polyglot.academy.core.repo.SecretRead.Unreadable
 
     suspend fun saveKey(id: ProviderId, key: String) {
         val clean = com.polyglot.academy.core.ai.ApiKeyText.clean(key)

@@ -467,7 +467,8 @@ fun ProviderDetailScreen(id: ProviderId) {
     var keySaves by remember { mutableStateOf(0) }
     var keyWarning by remember { mutableStateOf<String?>(null) }
     var urlError by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(id) { hasKey = app.services.providers.hasKey(id) }
+    var keyUnreadable by remember { mutableStateOf(false) }
+    LaunchedEffect(id) { hasKey = app.services.providers.hasKey(id); keyUnreadable = app.services.providers.keyUnreadable(id) }
     fun saveCfg(t: (ProviderConfig) -> ProviderConfig) = scope.launch { app.services.providers.saveConfig(t(app.services.store.current().getValue(id))) }
     ScrollScreen(d.displayName) {
         val status = providerStatus(s, id, cfg, hasKey)
@@ -478,12 +479,13 @@ fun ProviderDetailScreen(id: ProviderId) {
         if (d.requiresApiKey || id == ProviderId.LOCAL_SERVER) {
             SectionHeader(s[K.PROV_API_KEY] + if (!d.requiresApiKey) " (${s[K.OPTIONAL]})" else "")
             if (hasKey) Text(s[K.PROV_KEY_SAVED], style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
+            else if (keyUnreadable) Text(s[K.PROV_KEY_UNREADABLE], style = MaterialTheme.typography.bodySmall, color = c.warning)
             AppTextField(keyInput, { keyInput = it }, s[K.PROV_API_KEY], secret = true)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 SecondaryButton(s[K.PROV_KEY_SAVE], { scope.launch {
                     // Saved anyway (formats can change), but a project number or a name pasted instead of the key is caught here.
                     keyWarning = com.polyglot.academy.core.ai.ApiKeyText.unexpectedFormat(id, keyInput)?.let { s.f(K.PROV_KEY_FORMAT, d.displayName, it) }
-                    app.services.providers.saveKey(id, keyInput); keyInput = ""; hasKey = app.services.providers.hasKey(id); if (hasKey) keySaves++
+                    app.services.providers.saveKey(id, keyInput); keyInput = ""; hasKey = app.services.providers.hasKey(id); keyUnreadable = false; if (hasKey) keySaves++
                 } }, Modifier.weight(1f), enabled = keyInput.isNotBlank())
                 if (hasKey) QuietButton(s[K.PROV_KEY_REMOVE], { scope.launch { app.services.platform.secrets.remove(secretKeyFor(id)); hasKey = false } }, color = c.error)
             }

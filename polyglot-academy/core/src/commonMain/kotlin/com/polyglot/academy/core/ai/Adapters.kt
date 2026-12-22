@@ -1,5 +1,6 @@
 package com.polyglot.academy.core.ai
 
+import com.polyglot.academy.core.model.ProviderLocation
 import io.ktor.client.HttpClient
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -29,9 +30,11 @@ abstract class BaseHttpProvider(
     protected val model: String get() = config.model?.takeIf { it.isNotBlank() } ?: descriptor.defaultModel
     // A saved address that is not a web address (a key typed into the wrong field, say) is never used:
     // the provider's own address is, or the provider counts as not set up.
+    // A cloud provider is reached only over HTTPS, so the key is never sent in clear text (ENG-16).
     protected open val baseUrl: String
         get() = (config.baseUrl?.takeIf { it.isNotBlank() && (ProviderUrl.isWebAddress(it) || descriptor.id == ProviderId.LOCAL_SERVER) }
             ?: descriptor.defaultBaseUrl ?: throw AiError.NotConfigured(descriptor.id)).trimEnd('/')
+            .also { if (descriptor.location == ProviderLocation.CLOUD && !it.startsWith("https://", ignoreCase = true)) throw AiError.NotConfigured(descriptor.id) }
 
     /** Model ids from the provider's model-list endpoint (sorted, without duplicates). */
     protected fun ids(json: kotlinx.serialization.json.JsonElement?, field: String = "id"): List<String> =
@@ -71,8 +74,6 @@ open class OpenAiCompatibleProvider(
     protected open suspend fun endpointAndHeaders(): Pair<String, Map<String, String>> {
         val headers = if (descriptor.requiresApiKey) mapOf("Authorization" to "Bearer ${requireKey()}")
         else credentials.apiKey(descriptor.id)?.takeIf { it.isNotBlank() }?.let { mapOf("Authorization" to "Bearer $it") } ?: emptyMap()
-        // A learner-entered cloud address must use HTTPS so the key is never sent in clear text.
-        if (descriptor.id == ProviderId.CUSTOM_OPENAI && !baseUrl.startsWith("https://")) throw AiError.NotConfigured(descriptor.id)
         return "$baseUrl/chat/completions" to headers
     }
 

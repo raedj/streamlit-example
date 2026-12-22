@@ -21,7 +21,6 @@ import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
-import android.util.Base64
 import androidx.core.content.ContextCompat
 import com.polyglot.academy.core.ai.NetworkState
 import com.polyglot.academy.core.device.DeviceInfo
@@ -49,10 +48,8 @@ import java.io.File
 import java.security.KeyStore
 import java.util.Locale
 import java.util.UUID
-import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
-import javax.crypto.spec.GCMParameterSpec
 
 class AndroidPlatformServices(private val context: Context) : PlatformServices {
     override val recognizer: SpeechRecognizerService = AndroidSpeechRecognizer(context)
@@ -264,15 +261,29 @@ class AndroidTextToSpeech(private val context: Context) : SpeechSynthesizerServi
 
 /**
  * API keys encrypted with an AES-256-GCM key that never leaves the Android Keystore. The
- * ciphertext lives in a private SharedPreferences file excluded from backups.
+ * ciphertext lives in a private SharedPreferences file excluded from backups. The encryption
+ * itself is [AesGcmSecretStore] (tested on the JVM).
  */
-class KeystoreSecretStore(context: Context) : SecretStore {
-    private val prefs = context.getSharedPreferences("polyglot_secrets", Context.MODE_PRIVATE)
-    private val alias = "polyglot_secret_key"
+class KeystoreSecretStore(context: Context) : SecretStore by AesGcmSecretStore(
+    SharedPrefsSecrets(context.getSharedPreferences("polyglot_secrets", Context.MODE_PRIVATE)),
+    AndroidKeystoreKey("polyglot_secret_key"),
+    "Android Keystore (AES-256-GCM)",
+)
 
-    private fun key(): SecretKey {
+private class SharedPrefsSecrets(private val prefs: android.content.SharedPreferences) : SecretPrefs {
+    override fun get(key: String) = prefs.getString(key, null)
+    override fun put(key: String, value: String) = prefs.edit().putString(key, value).apply()
+    override fun remove(key: String) = prefs.edit().remove(key).apply()
+    override fun keys(): Set<String> = prefs.all.keys
+}
+
+private class AndroidKeystoreKey(private val alias: String) : KeySource {
+    override fun existing(): SecretKey? {
         val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        (ks.getEntry(alias, null) as? KeyStore.SecretKeyEntry)?.let { return it.secretKey }
+        return (ks.getEntry(alias, null) as? KeyStore.SecretKeyEntry)?.secretKey
+    }
+
+    override fun create(): SecretKey {
         val gen = KeyGenerator.getInstance(android.security.keystore.KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
         gen.init(android.security.keystore.KeyGenParameterSpec.Builder(alias,
             android.security.keystore.KeyProperties.PURPOSE_ENCRYPT or android.security.keystore.KeyProperties.PURPOSE_DECRYPT)
@@ -281,25 +292,4 @@ class KeystoreSecretStore(context: Context) : SecretStore {
             .setKeySize(256).build())
         return gen.generateKey()
     }
-
-    override suspend fun get(key: String): String? = withContext(Dispatchers.IO) {
-        val stored = prefs.getString(key, null) ?: return@withContext null
-        runCatching {
-            val bytes = Base64.decode(stored, Base64.NO_WRAP)
-            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-            cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, bytes.copyOfRange(0, 12)))
-            String(cipher.doFinal(bytes.copyOfRange(12, bytes.size)), Charsets.UTF_8)
-        }.getOrNull()
-    }
-
-    override suspend fun put(key: String, value: String) = withContext(Dispatchers.IO) {
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.ENCRYPT_MODE, key())
-        val out = cipher.iv + cipher.doFinal(value.toByteArray(Charsets.UTF_8))
-        prefs.edit().putString(key, Base64.encodeToString(out, Base64.NO_WRAP)).apply()
-    }
-
-    override suspend fun remove(key: String) = withContext(Dispatchers.IO) { prefs.edit().remove(key).apply() }
-    override suspend fun keys(): Set<String> = prefs.all.keys
-    override val protectionDescription = "Android Keystore (AES-256-GCM)"
 }

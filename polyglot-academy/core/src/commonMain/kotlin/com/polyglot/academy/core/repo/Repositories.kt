@@ -134,8 +134,17 @@ interface PlanRepository {
 }
 
 /** Secrets (API keys). Implementations must use platform protection (Android Keystore). */
+/** A stored secret as read back: absent, readable, or present but no longer readable on this device (ENG-15). */
+sealed interface SecretRead {
+    data object Missing : SecretRead
+    data class Present(val value: String) : SecretRead
+    data object Unreadable : SecretRead
+}
+
 interface SecretStore {
+    /** The value, or null when it is missing or cannot be read; [read] tells the two apart. */
     suspend fun get(key: String): String?
+    suspend fun read(key: String): SecretRead = get(key)?.let { SecretRead.Present(it) } ?: SecretRead.Missing
     suspend fun put(key: String, value: String)
     suspend fun remove(key: String)
     suspend fun keys(): Set<String>

@@ -1353,6 +1353,7 @@ internal object EnglishStrings {
         K.PROV_ENABLED to "Use this provider",
         K.PROV_API_KEY to "API key",
         K.PROV_KEY_SAVED to "A key is saved (hidden). Enter a new one to replace it.",
+        K.PROV_KEY_UNREADABLE to "The saved key can no longer be read on this device (its screen lock or key store may have been reset). Enter the key again.",
         K.PROV_KEY_SAVE to "Save key",
         K.PROV_KEY_REMOVE to "Remove key",
         K.PROV_KEY_STORAGE to "Stored with: {0}",
