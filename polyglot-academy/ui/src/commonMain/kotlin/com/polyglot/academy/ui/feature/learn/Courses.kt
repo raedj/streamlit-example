@@ -53,6 +53,7 @@ import com.polyglot.academy.ui.designsystem.PrimaryButton
 import com.polyglot.academy.ui.designsystem.SecondaryButton
 import com.polyglot.academy.ui.designsystem.SectionHeader
 import com.polyglot.academy.ui.designsystem.StateMessage
+import com.polyglot.academy.ui.designsystem.TwoPane
 import com.polyglot.academy.ui.i18n.K
 import com.polyglot.academy.ui.i18n.Labels
 import com.polyglot.academy.ui.i18n.LocalStrings
@@ -70,9 +71,10 @@ fun CoursesScreen(trackId: String?, isTabRoot: Boolean) {
     val progress = loaded.orEmpty()
     val start = app.profile.enrollment(lang)?.startingLevel ?: CefrLevel.A1
     val track = trackId?.let { id -> curriculum.tracks.firstOrNull { it.id == id } }
-    ScrollScreen(track?.let { s.gloss(it.title) } ?: s[K.LEARN_TITLE], showBack = !isTabRoot, tab = if (isTabRoot) Tab.LEARN else null) {
+    ScrollScreen(track?.let { s.gloss(it.title) } ?: s[K.LEARN_TITLE], showBack = !isTabRoot, tab = if (isTabRoot) Tab.LEARN else null, wide = track == null) {
         if (track == null) {
             Text("${Labels.language(s, lang)} · ${s[K.LEARN_GENERAL]}", style = MaterialTheme.typography.bodyLarge, color = PolyglotTheme.colors.textSecondary)
+            TwoPane(first = {
             CourseNotice(lang, start)
             // Nothing is sorted before the progress is known, so the units do not jump.
             val known = loaded
@@ -89,6 +91,7 @@ fun CoursesScreen(trackId: String?, isTabRoot: Boolean) {
                     }
                 }
             }
+            }, second = {
             SectionHeader(s[K.LEARN_TRACKS])
             if (curriculum.tracks.isEmpty()) Text(s[K.TRACK_EMPTY], color = PolyglotTheme.colors.textSecondary)
             curriculum.tracks.forEach { t ->
@@ -105,6 +108,7 @@ fun CoursesScreen(trackId: String?, isTabRoot: Boolean) {
                 }
             }
             LevelCoverageSection(lang)
+            })
         } else {
             Text(s.gloss(track.description), style = MaterialTheme.typography.bodyLarge, color = PolyglotTheme.colors.textSecondary)
             track.disclaimer?.let { Banner(BannerKind.INFO, s.gloss(it), title = s[K.TRACK_DISCLAIMER_TITLE]) }

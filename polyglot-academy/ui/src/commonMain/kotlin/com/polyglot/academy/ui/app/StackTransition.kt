@@ -23,18 +23,23 @@ internal class StackTransition(initial: List<Route>) {
     var gesture by mutableStateOf(false)
         private set
 
+    /** The leaving screen moves the way the finger does: right when the swipe began at the left edge. */
+    var toTheRight by mutableStateOf(true)
+        private set
+
     suspend fun show(stack: List<Route>) {
         state.animateTo(stack)
         gesture = false
     }
 
-    /** Follows [progress] (0 to 1) towards [target]; [commit] runs when the finger lets go, nothing changes when it returns. */
+    /** Follows [progress] (0 to 1, or 0 to -1 for a finger moving left) towards [target]; [commit] runs when the finger lets go, nothing changes when it returns. */
     suspend fun follow(progress: Flow<Float>, target: List<Route>, preview: Boolean, scope: CoroutineScope, commit: () -> Unit) {
         try {
             progress.collect { p ->
                 if (preview) {
+                    if (!gesture) toTheRight = p >= 0f
                     gesture = true
-                    state.seekTo(p.coerceIn(0f, 1f), target)
+                    state.seekTo(kotlin.math.abs(p).coerceAtMost(1f), target)
                 }
             }
         } catch (e: CancellationException) {

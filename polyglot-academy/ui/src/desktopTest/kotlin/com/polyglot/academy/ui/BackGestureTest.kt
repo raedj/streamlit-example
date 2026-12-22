@@ -65,6 +65,19 @@ class BackGestureTest {
         assertTrue(me() > 0, "finishing the gesture goes back")
     }
 
+    @Test fun theScreenFollowsTheFingerInBothDirections() = listOf(0.5f to 1, -0.5f to -1).forEach { (progress, way) ->
+        runDesktopComposeUiTest(720, 1200) {
+            open(reduced = false)
+            fun left() = onAllNodesWithText("Running on:", substring = true).fetchSemanticsNodes().first().positionInRoot.x
+            val before = left()
+            val finger = Channel<Float>(Channel.UNLIMITED)
+            CoroutineScope(Dispatchers.Main).launch { assertNotNull(handler)(finger.consumeAsFlow()) }
+            listOf(progress / 5, progress).forEach { finger.trySend(it); mainClock.advanceTimeBy(32); waitForIdle() }
+            waitUntil(timeoutMillis = 5_000) { (left() - before) * way > 50 }
+            finger.close(); settle()
+        }
+    }
+
     @Test fun reducedMotionGoesBackWithoutAPreview() = runDesktopComposeUiTest(720, 1200) {
         val (about, me) = open(reduced = true)
         val finger = Channel<Float>(Channel.UNLIMITED)

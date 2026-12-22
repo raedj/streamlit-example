@@ -28,8 +28,7 @@ import com.polyglot.academy.ui.feature.practice.TonesScreen
 import com.polyglot.academy.ui.feature.practice.WritingScreen
 import com.polyglot.academy.ui.feature.progress.ProgressScreen
 import com.polyglot.academy.ui.feature.settings.ProviderDetailScreen
-import com.polyglot.academy.ui.feature.settings.SettingsPageScreen
-import com.polyglot.academy.ui.feature.settings.SettingsScreen
+import com.polyglot.academy.ui.feature.settings.SettingsHost
 import com.polyglot.academy.ui.feature.tutor.ConversationScreen
 import com.polyglot.academy.ui.feature.tutor.ScenariosScreen
 import com.polyglot.academy.ui.feature.tutor.TutorDetailScreen
@@ -92,8 +91,8 @@ fun RouteContent(route: Route) {
         is Route.Conversation -> ConversationScreen(route.tutorId, route.scenarioId, route.offline)
         Route.Scenarios -> ScenariosScreen()
         is Route.LiveVoice -> com.polyglot.academy.ui.feature.tutor.LiveVoiceScreen(route.tutorId, route.topic)
-        Route.Settings -> SettingsScreen()
-        is Route.SettingsPage -> SettingsPageScreen(route.section)
+        // One screen for both, so on a wide window the list keeps its place while the page beside it changes.
+        Route.Settings, is Route.SettingsPage -> SettingsHost((route as? Route.SettingsPage)?.section)
         is Route.ProviderDetail -> ProviderDetailScreen(route.provider)
         Route.History -> HistoryScreen()
         Route.WordLevels -> com.polyglot.academy.ui.feature.practice.WordLevelsScreen()

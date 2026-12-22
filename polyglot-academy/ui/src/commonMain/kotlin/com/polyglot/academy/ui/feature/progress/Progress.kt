@@ -45,6 +45,7 @@ import com.polyglot.academy.ui.designsystem.SkillBars
 import com.polyglot.academy.ui.designsystem.StackedBar
 import com.polyglot.academy.ui.designsystem.StatTile
 import com.polyglot.academy.ui.designsystem.StateMessage
+import com.polyglot.academy.ui.designsystem.TwoPane
 import com.polyglot.academy.ui.i18n.K
 import com.polyglot.academy.ui.i18n.Labels
 import com.polyglot.academy.ui.i18n.LocalStrings
@@ -78,7 +79,7 @@ fun ProgressScreen() {
             com.polyglot.academy.core.assessment.CanDo.status(com.polyglot.academy.core.content.Curriculum.of(lang), attempts, app.services.speaking.progress(lang)),
             st.achievements.first().sortedByDescending { it.unlockedAtMillis }.take(3))
     }
-    ScrollScreen(s[K.PROGRESS_TITLE]) {
+    ScrollScreen(s[K.PROGRESS_TITLE], wide = true) {
         Text(Labels.language(s, lang), style = MaterialTheme.typography.bodyLarge, color = PolyglotTheme.colors.textSecondary)
         LoadContent(loader) { data ->
             if (!data.hasData) {
@@ -87,6 +88,7 @@ fun ProgressScreen() {
             }
             val sum = data.summary
             val c = PolyglotTheme.colors
+            TwoPane(first = {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 StatTile(sum.observedLessonsCompleted.toString(), s[K.TOTAL_LESSONS], PolyIcons.AutoStories, c.primary, Modifier.weight(1f))
                 StatTile(sum.observedWordsReviewed.toString(), s[K.TOTAL_REVIEWS], PolyIcons.Replay, c.secondary, Modifier.weight(1f))
@@ -126,6 +128,7 @@ fun ProgressScreen() {
                 CalendarHeatmap(data.minutes28.map { ChartPoint(it.date.day.toString(), it.value) }, s.f(K.PROGRESS_CONSISTENCY_DESC, active))
             }
 
+            }, second = {
             SectionHeader(s[K.PROGRESS_ACCURACY])
             PolyCard {
                 if (sum.observedAccuracyByWeek.isEmpty()) Text(s[K.NOT_ENOUGH_DATA], color = c.textSecondary)
@@ -195,6 +198,7 @@ fun ProgressScreen() {
             }
             SectionHeader(s[K.PROGRESS_DEFINITIONS])
             Text(s[K.PROGRESS_DEFINITIONS_BODY], style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
+            })
         }
     }
 }

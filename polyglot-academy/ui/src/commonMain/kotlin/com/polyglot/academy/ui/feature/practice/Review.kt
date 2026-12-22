@@ -82,6 +82,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import com.polyglot.academy.ui.designsystem.BottomActionBar
+import com.polyglot.academy.ui.designsystem.CardGrid
 import com.polyglot.academy.ui.designsystem.ContentColumn
 import com.polyglot.academy.ui.designsystem.MotionToken
 import com.polyglot.academy.ui.designsystem.STACK_ACTIONS_FONT_SCALE
@@ -149,9 +150,9 @@ fun PracticeScreen() {
     val s = LocalStrings.current
     val c = PolyglotTheme.colors
     val language = app.profile.activeLearningLanguage
-    ScrollScreen(s[K.PRACTICE_TITLE], showBack = false, tab = Tab.PRACTICE) {
+    ScrollScreen(s[K.PRACTICE_TITLE], showBack = false, tab = Tab.PRACTICE, wide = true) {
         Text(Labels.language(s, language), style = MaterialTheme.typography.bodyLarge, color = c.textSecondary)
-        practiceRoot(language).forEach { e -> HubRow(s[e.title], s[e.subtitle], e.icon, c.primary) { app.nav.push(e.route) } }
+        CardGrid(practiceRoot(language)) { e, m -> HubRow(s[e.title], s[e.subtitle], e.icon, c.primary, m) { app.nav.push(e.route) } }
         QuietButton(s[K.PRACTICE_RELAX], { app.nav.push(Route.Relax) })
     }
 }
@@ -161,17 +162,17 @@ fun PracticeScreen() {
 fun PracticeGroupScreen(group: PracticeGroup) {
     val app = LocalApp.current
     val s = LocalStrings.current
-    ScrollScreen(s[groupTitle(group)]) {
-        practiceEntries(group, app.profile.activeLearningLanguage).forEach { e ->
-            HubRow(s[e.title], s[e.subtitle], e.icon, PolyglotTheme.colors.primary) { app.nav.push(e.route) }
+    ScrollScreen(s[groupTitle(group)], wide = true) {
+        CardGrid(practiceEntries(group, app.profile.activeLearningLanguage)) { e, m ->
+            HubRow(s[e.title], s[e.subtitle], e.icon, PolyglotTheme.colors.primary, m) { app.nav.push(e.route) }
         }
     }
 }
 
 @Composable
-internal fun HubRow(title: String, subtitle: String, icon: ImageVector, tint: Color, onClick: () -> Unit) {
+internal fun HubRow(title: String, subtitle: String, icon: ImageVector, tint: Color, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val c = PolyglotTheme.colors
-    PolyCard(onClick = onClick) {
+    PolyCard(modifier, onClick = onClick) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconBadge(icon, tint, tint.copy(alpha = 0.14f))
             Spacer(Modifier.width(14.dp))

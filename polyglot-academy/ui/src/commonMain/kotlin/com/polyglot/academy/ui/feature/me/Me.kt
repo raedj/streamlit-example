@@ -65,6 +65,7 @@ import com.polyglot.academy.ui.designsystem.ListRow
 import com.polyglot.academy.ui.designsystem.StatTile
 import com.polyglot.academy.ui.designsystem.StatusChip
 import com.polyglot.academy.ui.designsystem.StatusKind
+import com.polyglot.academy.ui.designsystem.TwoPane
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
@@ -77,10 +78,11 @@ fun MeScreen() {
     val active = profile.activeLearningLanguage
     var editingName by remember { mutableStateOf(false) }
     var choosingLanguage by remember { mutableStateOf(false) }
-    ScrollScreen(s[K.ME_TITLE], showBack = false, tab = Tab.ME, actions = {
+    ScrollScreen(s[K.ME_TITLE], showBack = false, tab = Tab.ME, wide = true, actions = {
         IconButton(onClick = { app.nav.push(Route.Settings) }) { Icon(PolyIcons.Settings, s[K.ME_SETTINGS]) }
     }) {
         val name = profile.displayName.ifBlank { s[K.PROFILE_ANONYMOUS] }
+        TwoPane(first = {
         PolyCard {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box(Modifier.size(48.dp).clip(CircleShape).background(c.primary), contentAlignment = Alignment.Center) {
@@ -111,6 +113,7 @@ fun MeScreen() {
             StatTile(sum?.let { s.plural(K.DAYS, it.longestStreakDays) } ?: "–", s[K.TOTAL_STREAK], PolyIcons.LocalFireDepartment, c.accent, Modifier.weight(1f).fillMaxHeight())
         }
 
+        }, second = {
         SectionHeader(s[K.ME_TOOLS])
         PolyCard(contentPadding = 12.dp) {
             ListRow(s[K.ME_VOCAB], PolyIcons.AutoStories, { app.nav.push(Route.Vocabulary) })
@@ -123,6 +126,7 @@ fun MeScreen() {
         PolyCard(contentPadding = 12.dp) {
             ListRow(s[K.ME_HELP], PolyIcons.Help, { app.nav.push(Route.SettingsPage(SettingsSection.HELP)) })
         }
+        })
     }
     if (editingName) NameDialog(profile.displayName, { editingName = false }) { new ->
         editingName = false

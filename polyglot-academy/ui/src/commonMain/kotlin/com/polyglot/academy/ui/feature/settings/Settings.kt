@@ -5,7 +5,15 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -83,25 +91,60 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.stateDescription
 import com.polyglot.academy.core.repo.RestoreException
 
+/**
+ * The settings list and its pages. On a wide window the list stays beside the open page (UX-16), so both routes are
+ * this one screen; on a phone each is its own screen as before. [section] is null for the list.
+ */
 @Composable
-fun SettingsScreen() {
+fun SettingsHost(section: SettingsSection?) {
+    val s = LocalStrings.current
+    if (!com.polyglot.academy.ui.designsystem.LocalWidthClass.current.twoPanes) {
+        if (section == null) ScrollScreen(s[K.SETTINGS_TITLE]) { SettingsList(null) }
+        else ScrollScreen(sectionTitle(section)) { SettingsSectionContent(section) }
+        return
+    }
+    val app = LocalApp.current
+    val open = section ?: SettingsSection.APPEARANCE
+    com.polyglot.academy.ui.designsystem.ScreenScaffold(s[K.SETTINGS_TITLE], onBack = { app.nav.pop() }, backLabel = s[K.BACK]) { padding ->
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
+            val sp = PolyglotTheme.spacing
+            Row(Modifier.widthIn(max = com.polyglot.academy.ui.designsystem.MaxTwoPaneWidth).fillMaxSize().padding(horizontal = sp.gutter).testTag("two-pane"),
+                horizontalArrangement = Arrangement.spacedBy(sp.xl)) {
+                Column(Modifier.weight(0.42f).verticalScroll(rememberScrollState()).padding(top = 4.dp, bottom = 24.dp)) { SettingsList(open) }
+                // A new page starts at its top.
+                androidx.compose.runtime.key(open) {
+                    Column(Modifier.weight(0.58f).verticalScroll(rememberScrollState()).padding(top = 4.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(sp.lg)) {
+                        Text(sectionTitle(open), style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+                        SettingsSectionContent(open)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** [selected] is the page open beside the list on a wide window, or null on a phone. */
+@Composable
+private fun SettingsList(selected: SettingsSection?) {
     val app = LocalApp.current
     val s = LocalStrings.current
+    val c = PolyglotTheme.colors
     val privacy = app.settings.privacy
-    ScrollScreen(s[K.SETTINGS_TITLE]) {
         PolyCard(contentPadding = 0.dp) {
             Column {
-                fun go(section: SettingsSection) = app.nav.push(Route.SettingsPage(section))
-                SettingsRow(s[K.SET_APPEARANCE], subtitle = Labels.theme(s, app.settings.theme), icon = PolyIcons.Palette, onClick = { go(SettingsSection.APPEARANCE) })
-                SettingsRow(s[K.SET_LANGUAGES], subtitle = Labels.language(s, app.profile.interfaceLanguage), icon = PolyIcons.Language, onClick = { go(SettingsSection.LANGUAGES) })
-                SettingsRow(s[K.SET_LEARNING], subtitle = s.plural(K.MINUTES, app.profile.dailyMinutes), icon = PolyIcons.School, onClick = { go(SettingsSection.LEARNING) })
-                SettingsRow(s[K.SET_SPEECH], icon = PolyIcons.RecordVoiceOver, onClick = { go(SettingsSection.SPEECH) })
-                SettingsRow(s[K.SET_ACCESSIBILITY], icon = PolyIcons.Accessibility, onClick = { go(SettingsSection.ACCESSIBILITY) })
+                // Beside the list, choosing another page takes the place of the open one: back leaves the settings.
+                fun go(section: SettingsSection) { if (selected == null) app.nav.push(Route.SettingsPage(section)) else app.nav.replace(Route.SettingsPage(section)) }
+                fun mark(section: SettingsSection) = if (selected == section) Modifier.background(c.primaryContainer).semantics { this.selected = true } else Modifier
+                SettingsRow(s[K.SET_APPEARANCE], subtitle = Labels.theme(s, app.settings.theme), icon = PolyIcons.Palette, onClick = { go(SettingsSection.APPEARANCE) }, modifier = mark(SettingsSection.APPEARANCE))
+                SettingsRow(s[K.SET_LANGUAGES], subtitle = Labels.language(s, app.profile.interfaceLanguage), icon = PolyIcons.Language, onClick = { go(SettingsSection.LANGUAGES) }, modifier = mark(SettingsSection.LANGUAGES))
+                SettingsRow(s[K.SET_LEARNING], subtitle = s.plural(K.MINUTES, app.profile.dailyMinutes), icon = PolyIcons.School, onClick = { go(SettingsSection.LEARNING) }, modifier = mark(SettingsSection.LEARNING))
+                SettingsRow(s[K.SET_SPEECH], icon = PolyIcons.RecordVoiceOver, onClick = { go(SettingsSection.SPEECH) }, modifier = mark(SettingsSection.SPEECH))
+                SettingsRow(s[K.SET_ACCESSIBILITY], icon = PolyIcons.Accessibility, onClick = { go(SettingsSection.ACCESSIBILITY) }, modifier = mark(SettingsSection.ACCESSIBILITY))
                 Divider()
-                SettingsRow(s[K.SET_PRIVACY], subtitle = if (privacy.cloudAiEnabled) s[K.SET_PRIVACY_SUMMARY_CLOUD] else s[K.SET_PRIVACY_SUMMARY_LOCAL], icon = PolyIcons.Lock, onClick = { go(SettingsSection.PRIVACY) })
-                SettingsRow(s[K.SET_NOTIFICATIONS], subtitle = if (app.settings.reminders.enabled) s[K.ON] else s[K.OFF], icon = PolyIcons.Notifications, onClick = { go(SettingsSection.REMINDERS) })
-                SettingsRow(s[K.SET_DATA], icon = PolyIcons.Storage, onClick = { go(SettingsSection.DATA) })
-                SettingsRow(s[K.SET_PERMISSIONS], icon = PolyIcons.VerifiedUser, onClick = { go(SettingsSection.PERMISSIONS) })
+                SettingsRow(s[K.SET_PRIVACY], subtitle = if (privacy.cloudAiEnabled) s[K.SET_PRIVACY_SUMMARY_CLOUD] else s[K.SET_PRIVACY_SUMMARY_LOCAL], icon = PolyIcons.Lock, onClick = { go(SettingsSection.PRIVACY) }, modifier = mark(SettingsSection.PRIVACY))
+                SettingsRow(s[K.SET_NOTIFICATIONS], subtitle = if (app.settings.reminders.enabled) s[K.ON] else s[K.OFF], icon = PolyIcons.Notifications, onClick = { go(SettingsSection.REMINDERS) }, modifier = mark(SettingsSection.REMINDERS))
+                SettingsRow(s[K.SET_DATA], icon = PolyIcons.Storage, onClick = { go(SettingsSection.DATA) }, modifier = mark(SettingsSection.DATA))
+                SettingsRow(s[K.SET_PERMISSIONS], icon = PolyIcons.VerifiedUser, onClick = { go(SettingsSection.PERMISSIONS) }, modifier = mark(SettingsSection.PERMISSIONS))
                 Divider()
                 // Shown only after the app recorded a crash or a background error (ENG-04): copying it is the learner's choice.
                 var crashJournal by remember { mutableStateOf<String?>(null) }
@@ -122,8 +165,8 @@ fun SettingsScreen() {
                             icon = PolyIcons.Flag, onClick = { clipboard.setText(AnnotatedString(notes)); notesCopied = true })
                     }
                 }
-                SettingsRow(s[K.SET_HELP], icon = PolyIcons.HelpOutline, onClick = { go(SettingsSection.HELP) })
-                SettingsRow(s[K.SET_ABOUT], icon = PolyIcons.Info, onClick = { go(SettingsSection.ABOUT) })
+                SettingsRow(s[K.SET_HELP], icon = PolyIcons.HelpOutline, onClick = { go(SettingsSection.HELP) }, modifier = mark(SettingsSection.HELP))
+                SettingsRow(s[K.SET_ABOUT], icon = PolyIcons.Info, onClick = { go(SettingsSection.ABOUT) }, modifier = mark(SettingsSection.ABOUT))
                 Divider()
                 // Keys and models are for those who want them; most learners never need to see them.
                 var advanced by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
@@ -131,26 +174,28 @@ fun SettingsScreen() {
                     modifier = Modifier.semantics { stateDescription = s[if (advanced) K.STATE_OPEN else K.STATE_CLOSED] },
                     trailing = { Icon(if (advanced) PolyIcons.ExpandLess else PolyIcons.ExpandMore, null, tint = PolyglotTheme.colors.iconTint) })
                 if (advanced) {
-                    SettingsRow(s[K.SET_AI_PROVIDERS], subtitle = s[K.SET_AI_PROVIDERS_SUB], icon = PolyIcons.AiTutor, onClick = { go(SettingsSection.PROVIDERS) })
-                    SettingsRow(s[K.SET_VOICE], subtitle = s[K.SET_VOICE_SUB], icon = PolyIcons.RecordVoiceOver, onClick = { go(SettingsSection.VOICE) })
-                    SettingsRow(s[K.SET_LOCAL_MODELS], subtitle = s[K.SET_LOCAL_MODELS_SUB], icon = PolyIcons.Memory, onClick = { go(SettingsSection.LOCAL_MODELS) })
+                    SettingsRow(s[K.SET_AI_PROVIDERS], subtitle = s[K.SET_AI_PROVIDERS_SUB], icon = PolyIcons.AiTutor, onClick = { go(SettingsSection.PROVIDERS) }, modifier = mark(SettingsSection.PROVIDERS))
+                    SettingsRow(s[K.SET_VOICE], subtitle = s[K.SET_VOICE_SUB], icon = PolyIcons.RecordVoiceOver, onClick = { go(SettingsSection.VOICE) }, modifier = mark(SettingsSection.VOICE))
+                    SettingsRow(s[K.SET_LOCAL_MODELS], subtitle = s[K.SET_LOCAL_MODELS_SUB], icon = PolyIcons.Memory, onClick = { go(SettingsSection.LOCAL_MODELS) }, modifier = mark(SettingsSection.LOCAL_MODELS))
                 }
             }
         }
-    }
 }
 
 @Composable
-fun SettingsPageScreen(section: SettingsSection) {
+private fun sectionTitle(section: SettingsSection): String {
     val s = LocalStrings.current
-    val title = when (section) {
+    return when (section) {
         SettingsSection.APPEARANCE -> s[K.SET_APPEARANCE]; SettingsSection.LANGUAGES -> s[K.SET_LANGUAGES]; SettingsSection.LEARNING -> s[K.SET_LEARNING]
         SettingsSection.SPEECH -> s[K.SET_SPEECH]; SettingsSection.ACCESSIBILITY -> s[K.SET_ACCESSIBILITY]; SettingsSection.PRIVACY -> s[K.SET_PRIVACY]
         SettingsSection.PROVIDERS -> s[K.PROV_TITLE]; SettingsSection.VOICE -> s[K.SET_VOICE]; SettingsSection.LOCAL_MODELS -> s[K.LOCAL_TITLE]; SettingsSection.REMINDERS -> s[K.SET_NOTIFICATIONS]
         SettingsSection.DATA -> s[K.SET_DATA]; SettingsSection.PERMISSIONS -> s[K.SET_PERMISSIONS]; SettingsSection.HELP -> s[K.SET_HELP]; SettingsSection.ABOUT -> s[K.SET_ABOUT]
         SettingsSection.LICENSES -> s[K.LICENSES_TITLE]
     }
-    ScrollScreen(title) {
+}
+
+@Composable
+private fun androidx.compose.foundation.layout.ColumnScope.SettingsSectionContent(section: SettingsSection) {
         when (section) {
             SettingsSection.APPEARANCE -> Appearance()
             SettingsSection.LANGUAGES -> LanguagesPage()
@@ -168,7 +213,6 @@ fun SettingsPageScreen(section: SettingsSection) {
             SettingsSection.ABOUT -> AboutPage()
             SettingsSection.LICENSES -> LicensesPage()
         }
-    }
 }
 
 @Composable

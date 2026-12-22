@@ -1,5 +1,6 @@
 package com.polyglot.academy.ui.app
 
+import androidx.activity.BackEventCompat
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.runtime.Composable
@@ -11,4 +12,4 @@ actual fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit) = BackHandl
 
 @Composable
 actual fun PlatformBackGesture(enabled: Boolean, onBack: suspend (progress: Flow<Float>) -> Unit) =
-    PredictiveBackHandler(enabled) { events -> onBack(events.map { it.progress }) }
+    PredictiveBackHandler(enabled) { events -> onBack(events.map { if (it.swipeEdge == BackEventCompat.EDGE_RIGHT) -it.progress else it.progress }) }

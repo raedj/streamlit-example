@@ -40,7 +40,8 @@ import kotlinx.coroutines.flow.Flow
 expect fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit)
 
 /**
- * System back with its gesture (MOT-15): [onBack] collects how far the finger has moved (0 to 1). The flow ends
+ * System back with its gesture (MOT-15): [onBack] collects how far the finger has moved (0 to 1, or 0 to -1 when it
+ * moves left, from the right edge). The flow ends
  * normally when the learner goes back and is cancelled when they change their mind. The back button gives an empty flow.
  */
 @Composable
@@ -127,8 +128,10 @@ private fun MainShell(nav: Navigator) {
     val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
     // The whole stack is the state, so the direction is known: deeper slides in from the reading side,
     // back slides the other way, and a tab switch only fades.
+    val twoPanes = com.polyglot.academy.ui.designsystem.LocalWidthClass.current.twoPanes
     rememberTransition(screens.state, label = "route").AnimatedContent(
-        contentKey = { it.last() },
+        // The settings list and its open page are one screen on a wide window (UX-16): no transition between them.
+        contentKey = { it.last().let { r -> if (twoPanes && r is Route.SettingsPage) Route.Settings else r } },
         transitionSpec = {
             val depth = targetState.size.compareTo(initialState.size)
             val sign = depth * (if (rtl) -1 else 1)
@@ -136,7 +139,7 @@ private fun MainShell(nav: Navigator) {
                 // The finger moves the leaving screen off the previous one, which waits underneath, slightly dimmed.
                 screens.gesture -> ContentTransform(
                     fadeIn(motion.tween(MotionToken.MEDIUM), initialAlpha = 0.6f),
-                    androidx.compose.animation.slideOutHorizontally(motion.tween(MotionToken.MEDIUM)) { if (rtl) -it else it },
+                    androidx.compose.animation.slideOutHorizontally(motion.tween(MotionToken.MEDIUM)) { if (screens.toTheRight) it else -it },
                     targetContentZIndex = -1f, sizeTransform = null,
                 )
                 reduced -> ContentTransform(fadeIn(motion.tween(MotionToken.SHORT)), fadeOut(motion.tween(MotionToken.SHORT)))
