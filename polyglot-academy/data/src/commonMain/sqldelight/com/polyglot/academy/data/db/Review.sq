@@ -38,6 +38,13 @@ SELECT * FROM review_state WHERE item_id = ?;
 statesForLanguage:
 SELECT * FROM review_state WHERE language = ?;
 
+-- ARC-09: due cards are counted and picked in SQL, through the (language, due_at) index.
+dueCount:
+SELECT COUNT(*) FROM review_state WHERE language = ? AND due_at <= ?;
+
+dueStates:
+SELECT * FROM review_state WHERE language = ? AND due_at <= ? AND phase IN ? ORDER BY due_at, rowid LIMIT ?;
+
 deleteState:
 DELETE FROM review_state WHERE item_id = ?;
 

@@ -29,9 +29,20 @@ data class SkillEstimate(
  */
 object MasteryTracker {
     const val ALPHA = 0.25
+    /** Answers per skill read for the estimate; the effect of older ones is below 0.85^500. */
+    const val WINDOW = 500
 
     fun estimate(skill: Skill, attempts: List<ExerciseAttempt>): SkillEstimate {
         val relevant = attempts.filter { it.skill == skill }.sortedBy { it.answeredAtMillis }
+        return estimate(skill, relevant, relevant.size)
+    }
+
+    /**
+     * The estimate from [latest], the answers in [skill] oldest first, out of [total] in all. Each answer moves the
+     * estimate at least 15% of the way, so answers older than [WINDOW] no longer change it (ARC-09).
+     */
+    fun estimate(skill: Skill, latest: List<ExerciseAttempt>, total: Int): SkillEstimate {
+        val relevant = latest
         if (relevant.isEmpty()) return SkillEstimate(skill, 0.0, 0, 0.0)
         var m = 0.5
         for (a in relevant) {
@@ -42,8 +53,8 @@ object MasteryTracker {
             m += ALPHA * weight * (target - m)
             m = m.coerceIn(0.0, 1.0)
         }
-        val confidence = 1.0 - 1.0 / (1.0 + relevant.size / 6.0)
-        return SkillEstimate(skill, m, relevant.size, confidence)
+        val confidence = 1.0 - 1.0 / (1.0 + total / 6.0)
+        return SkillEstimate(skill, m, total, confidence)
     }
 
     fun estimateAll(attempts: List<ExerciseAttempt>, skills: List<Skill> = Skill.core): List<SkillEstimate> =

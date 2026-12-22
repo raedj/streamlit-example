@@ -1,0 +1,4 @@
+-- ARC-09: the home screen counts answers per skill and per week, and reads the latest answers of each skill;
+-- these indexes hold what those queries need, so they no longer read every answer from the table.
+CREATE INDEX exercise_attempt_lang_skill_time ON exercise_attempt(language, skill, answered_at, correct);
+CREATE INDEX exercise_attempt_lang_time_correct ON exercise_attempt(language, answered_at, correct);

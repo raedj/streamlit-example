@@ -33,9 +33,18 @@ interface ProfileRepository {
     suspend fun updateSettings(transform: (AppSettings) -> AppSettings)
 }
 
+/** Answers counted, and how many were right (ARC-09). */
+data class Tally(val total: Int, val correct: Int)
+
 interface ProgressRepository {
     fun attempts(language: LanguageCode): Flow<List<ExerciseAttempt>>
     suspend fun recentAttempts(language: LanguageCode, limit: Int): List<ExerciseAttempt>
+    /** Answers per skill in [language] (ARC-09). */
+    suspend fun skillTallies(language: LanguageCode): Map<com.polyglot.academy.core.model.Skill, Tally>
+    /** Answers in [language] from [fromMillis] until before [untilMillis]. */
+    suspend fun tallyBetween(language: LanguageCode, fromMillis: Long, untilMillis: Long): Tally
+    /** The latest [limit] answers in [skill], oldest first. */
+    suspend fun latestAttempts(language: LanguageCode, skill: com.polyglot.academy.core.model.Skill, limit: Int): List<ExerciseAttempt>
     suspend fun recordAttempt(attempt: ExerciseAttempt)
 
     fun sessions(language: LanguageCode): Flow<List<StudySession>>
@@ -58,6 +67,10 @@ interface ProgressRepository {
 interface ReviewRepository {
     fun states(language: LanguageCode): Flow<List<ReviewState>>
     suspend fun state(itemId: String): ReviewState?
+    /** How many items of [language] are due at [nowMillis] (ARC-09). */
+    suspend fun dueCount(language: LanguageCode, nowMillis: Long): Int
+    /** Up to [limit] items due at [nowMillis] in one of [phases], earliest first (ARC-09). */
+    suspend fun dueStates(language: LanguageCode, nowMillis: Long, phases: Set<com.polyglot.academy.core.model.ReviewPhase>, limit: Int): List<ReviewState>
     suspend fun save(state: ReviewState, log: ReviewLog?)
     suspend fun reviewCount(language: LanguageCode): Int
     /** The saved review log of [language], oldest first. */

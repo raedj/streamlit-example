@@ -160,6 +160,20 @@ class SqlStore(
         pq.recentAttempts(language.name, limit.toLong()).executeAsList().map(::mapAttempt)
     }
 
+    override suspend fun skillTallies(language: LanguageCode): Map<Skill, com.polyglot.academy.core.repo.Tally> = withContext(io) {
+        pq.skillTallies(language.name).executeAsList().mapNotNull { r ->
+            runCatching { Skill.valueOf(r.skill) }.getOrNull()?.let { it to com.polyglot.academy.core.repo.Tally(r.total.toInt(), (r.right ?: 0L).toInt()) }
+        }.toMap()
+    }
+
+    override suspend fun tallyBetween(language: LanguageCode, fromMillis: Long, untilMillis: Long) = withContext(io) {
+        pq.tallyBetween(language.name, fromMillis, untilMillis).executeAsOne().let { com.polyglot.academy.core.repo.Tally(it.total.toInt(), (it.right ?: 0L).toInt()) }
+    }
+
+    override suspend fun latestAttempts(language: LanguageCode, skill: Skill, limit: Int) = withContext(io) {
+        pq.latestSkillAttempts(language.name, skill.name, limit.toLong()).executeAsList().map(::mapAttempt).asReversed()
+    }
+
     override suspend fun recordAttempt(attempt: ExerciseAttempt) = withContext(io) {
         with(attempt) {
             pq.insertAttempt(id, lessonId, exerciseId, language.name, skill.name, difficulty.toLong(), correct.toLong(), score,
@@ -246,6 +260,14 @@ class SqlStore(
 
     override fun states(language: LanguageCode): Flow<List<ReviewState>> =
         rq.statesForLanguage(language.name).asFlow().mapToList(io).map { l -> l.map(::mapState) }
+
+    override suspend fun dueCount(language: LanguageCode, nowMillis: Long): Int = withContext(io) {
+        rq.dueCount(language.name, nowMillis).executeAsOne().toInt()
+    }
+
+    override suspend fun dueStates(language: LanguageCode, nowMillis: Long, phases: Set<ReviewPhase>, limit: Int): List<ReviewState> = withContext(io) {
+        rq.dueStates(language.name, nowMillis, phases.map { it.name }, limit.toLong()).executeAsList().map(::mapState)
+    }
 
     override suspend fun state(itemId: String): ReviewState? = withContext(io) { rq.stateFor(itemId).executeAsOneOrNull()?.let(::mapState) }
 

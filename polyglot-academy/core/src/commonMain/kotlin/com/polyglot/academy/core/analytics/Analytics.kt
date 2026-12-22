@@ -11,6 +11,7 @@ import com.polyglot.academy.core.util.toLocalDate
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 
@@ -46,6 +47,13 @@ class AnalyticsCalculator(
             val d = today.minus(DatePeriod(days = back))
             DailyValue(d, grouped[d] ?: 0.0)
         }
+    }
+
+    /** For each of the last [weeks] weeks: the day it ends, and its first and past-last moment in millis. */
+    fun weekRanges(today: LocalDate, weeks: Int): List<Triple<LocalDate, Long, Long>> = (weeks - 1 downTo 0).map { back ->
+        val end = today.minus(DatePeriod(days = back * 7))
+        val start = end.minus(DatePeriod(days = 6))
+        Triple(end, start.atStartOfDayIn(zone).toEpochMilliseconds(), end.plus(DatePeriod(days = 1)).atStartOfDayIn(zone).toEpochMilliseconds())
     }
 
     fun accuracyByWeek(attempts: List<ExerciseAttempt>, today: LocalDate, weeks: Int): List<DailyValue> =
@@ -96,13 +104,28 @@ class AnalyticsCalculator(
         nowMillis: Long,
         days: Int = 7,
     ): LearningSummary {
+        val bySkill = attempts.groupBy { it.skill }.mapValues { (_, a) -> com.polyglot.academy.core.repo.Tally(a.size, a.count { it.correct }) }
+        return summarize(sessions, bySkill, accuracyByWeek(attempts, nowMillis.toLocalDate(zone), 6), states, reviewsDone, lessonsCompleted, speakingTurns, nowMillis, days)
+    }
+
+    /** The same summary from answers already counted per skill and per week (ARC-09: the home screen counts them in SQL). */
+    fun summarize(
+        sessions: List<StudySession>,
+        bySkill: Map<com.polyglot.academy.core.model.Skill, com.polyglot.academy.core.repo.Tally>,
+        accuracyByWeek: List<DailyValue>,
+        states: List<ReviewState>,
+        reviewsDone: Int,
+        lessonsCompleted: Int,
+        speakingTurns: Int,
+        nowMillis: Long,
+        days: Int = 7,
+    ): LearningSummary {
         val today = nowMillis.toLocalDate(zone)
         val activeDays = sessions.filter { it.activeSeconds > 0 }.map { it.startedAtMillis.toLocalDate(zone) }.toSet()
         val (cur, longest) = streaks(activeDays, today)
-        val bySkill = attempts.groupBy { it.skill }
         return LearningSummary(
             observedMinutesByDay = minutesByDay(sessions, today, days),
-            observedAccuracyByWeek = accuracyByWeek(attempts, today, 6),
+            observedAccuracyByWeek = accuracyByWeek,
             observedLessonsCompleted = lessonsCompleted,
             observedWordsReviewed = reviewsDone,
             observedSpeakingTurns = speakingTurns,
@@ -110,8 +133,8 @@ class AnalyticsCalculator(
             longestStreakDays = longest,
             estimatedRetention = retention(states, nowMillis),
             reviewForecast = reviewForecast(states, nowMillis, 7),
-            skillAccuracy = bySkill.mapValues { (_, a) -> a.count { it.correct }.toDouble() / a.size },
-            skillAttempts = bySkill.mapValues { it.value.size },
+            skillAccuracy = bySkill.mapValues { (_, t) -> t.correct.toDouble() / t.total },
+            skillAttempts = bySkill.mapValues { it.value.total },
         )
     }
 }

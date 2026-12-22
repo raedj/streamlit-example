@@ -70,7 +70,8 @@ class DashboardService(
         val enrollment = profile.enrollment(lang)
         val curriculum = Curriculum.of(lang)
         val now = clock.nowMillis()
-        val attempts = progress.attempts(lang).first()
+        // ARC-09: the answers are counted in SQL; reading every one took most of the time with a long history.
+        val tallies = progress.skillTallies(lang)
         val sessions = progress.sessions(lang).first()
         val lessonProgress = progress.lessonProgress(lang).first()
         // AI tutors' corrections stay in the error log but are not counted as open mistakes (REC-005).
@@ -84,7 +85,7 @@ class DashboardService(
         val interrupted = study.interruptedLessonId(lang)?.let { curriculum.lessonsById[it] }
         val today = now.toLocalDate(zone)
         val minutesToday = sessions.filter { it.startedAtMillis.toLocalDate(zone) == today }.sumOf { it.activeSeconds } / 60
-        val estimates = MasteryTracker.estimateAll(attempts)
+        val estimates = com.polyglot.academy.core.model.Skill.core.map { s -> MasteryTracker.estimate(s, progress.latestAttempts(lang, s, MasteryTracker.WINDOW), tallies[s]?.total ?: 0) }
         val rec = NextActivityRecommender.recommend(
             RecommendationInput(
                 dueReviewCount = due, unresolvedMistakeCount = mistakes.size, interruptedLessonId = interrupted?.id, nextLessonId = next?.id,
@@ -94,13 +95,16 @@ class DashboardService(
                 nextLessonMinutes = next?.estimatedMinutes ?: 8, interruptedLessonMinutes = interrupted?.estimatedMinutes ?: 5,
             ),
         )
-        val summary = analytics.summarize(sessions, attempts, states.filterNot { it.isSentenceCard }, reviews.reviewCount(lang), lessonProgress.values.count { it.completions > 0 },
+        val weeks = analytics.weekRanges(today, 6).mapNotNull { (end, from, until) ->
+            progress.tallyBetween(lang, from, until).takeIf { it.total > 0 }?.let { com.polyglot.academy.core.analytics.DailyValue(end, it.correct.toDouble() / it.total) }
+        }
+        val summary = analytics.summarize(sessions, tallies, weeks, states.filterNot { it.isSentenceCard }, reviews.reviewCount(lang), lessonProgress.values.count { it.completions > 0 },
             conversations.learnerTurnCount(lang), now)
         return DashboardSnapshot(
             profile, lang, enrollment?.startingLevel, enrollment?.levelFromAssessment == true, rec, next, interrupted, due, mistakes.size,
             minutesToday, profile.dailyMinutes, estimates, summary,
             progress.achievements.first().sortedByDescending { it.unlockedAtMillis }.take(3), assessments.lastOrNull(),
-            isNewLearner = attempts.isEmpty() && sessions.isEmpty(),
+            isNewLearner = tallies.isEmpty() && sessions.isEmpty(),
         )
     }
 }

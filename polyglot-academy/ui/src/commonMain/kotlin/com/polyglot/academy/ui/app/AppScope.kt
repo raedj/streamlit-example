@@ -62,15 +62,22 @@ object NoopPlatformUi : PlatformUi {
     override val appVersion = "dev"
 }
 
+/**
+ * What every screen reaches through [LocalApp]. One instance lives as long as the app; the profile and settings
+ * are read from state, so a change recomposes only what reads them, not the whole tree (ARC-04).
+ */
 @Stable
 class AppScope(
     val services: AppServices,
     val nav: Navigator,
     val platformUi: PlatformUi,
     val snackbar: SnackbarHostState,
-    val profile: LearnerProfile,
-    val settings: AppSettings,
-)
+    private val profileState: androidx.compose.runtime.State<LearnerProfile?>,
+    private val settingsState: androidx.compose.runtime.State<AppSettings?>,
+) {
+    val profile: LearnerProfile get() = checkNotNull(profileState.value)
+    val settings: AppSettings get() = checkNotNull(settingsState.value)
+}
 
 val LocalApp = staticCompositionLocalOf<AppScope> { error("AppScope not provided") }
 

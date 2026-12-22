@@ -51,11 +51,22 @@ class ReviewService(
     /** Due cards, learning steps first, then overdue reviews (most overdue first), then new cards up to [newLimit]. */
     suspend fun dueQueue(language: LanguageCode, limit: Int = 30, newLimit: Int = 10): List<ReviewCard> {
         val now = clock.nowMillis()
-        val states = reviews.states(language).first().filter { scheduler.isDue(it, now) }
-        val learning = states.filter { it.phase == ReviewPhase.LEARNING || it.phase == ReviewPhase.RELEARNING }.sortedBy { it.dueAtMillis }
-        val due = states.filter { it.phase == ReviewPhase.REVIEW }.sortedBy { it.dueAtMillis }
-        val fresh = states.filter { it.phase == ReviewPhase.NEW }.take(newLimit)
-        return cards(language, learning + due + fresh).take(limit)
+        // Only as many rows as the queue can show are read (ARC-09), not every item of the language.
+        val learning = dueCards(language, now, setOf(ReviewPhase.LEARNING, ReviewPhase.RELEARNING), limit)
+        val due = if (learning.size < limit) dueCards(language, now, setOf(ReviewPhase.REVIEW), limit - learning.size) else emptyList()
+        val fresh = if (learning.size + due.size < limit) cards(language, reviews.dueStates(language, now, setOf(ReviewPhase.NEW), newLimit)) else emptyList()
+        return (learning + due + fresh).take(limit)
+    }
+
+    /** The first [want] cards due in [phases]; reads more rows only when some items have no content any more. */
+    private suspend fun dueCards(language: LanguageCode, now: Long, phases: Set<ReviewPhase>, want: Int): List<ReviewCard> {
+        var rows = want
+        while (true) {
+            val states = reviews.dueStates(language, now, phases, rows)
+            val cards = cards(language, states)
+            if (cards.size >= want || states.size < rows) return cards.take(want)
+            rows *= 4
+        }
     }
 
     /** Cards for [states], in order; items whose content no longer exists are left out. */
@@ -67,10 +78,7 @@ class ReviewService(
         return states.mapNotNull { s -> card(s, items, phrases, wordList, sentences) }
     }
 
-    suspend fun dueCount(language: LanguageCode): Int {
-        val now = clock.nowMillis()
-        return reviews.states(language).first().count { scheduler.isDue(it, now) }
-    }
+    suspend fun dueCount(language: LanguageCode): Int = reviews.dueCount(language, clock.nowMillis())
 
     private fun card(
         s: ReviewState, items: Map<String, VocabularyItem>, phrases: Map<String, SavedPhrase>, wordList: Map<String, WordEntry>,

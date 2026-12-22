@@ -44,9 +44,9 @@ expect fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit)
  */
 @Composable
 fun PolyglotApp(services: AppServices, platformUi: PlatformUi, initialStack: List<Route>? = null) {
-    val profile by services.store.profile.collectAsState(initial = null as LearnerProfile?)
-    val settings by services.store.settings.collectAsState(initial = null as AppSettings?)
-    val p = profile; val st = settings
+    val profileState = services.store.profile.collectAsState(initial = null as LearnerProfile?)
+    val settingsState = services.store.settings.collectAsState(initial = null as AppSettings?)
+    val p = profileState.value; val st = settingsState.value
     val strings = remember(p?.interfaceLanguage) { Localizer(p?.interfaceLanguage ?: com.polyglot.academy.core.model.LanguageCode.ARABIC) }
     // The phone's setting is read again whenever the window gets the focus back, e.g. after its settings (MOT-04).
     val focused = androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused
@@ -76,7 +76,7 @@ fun PolyglotApp(services: AppServices, platformUi: PlatformUi, initialStack: Lis
                 if (p != null && st != null) {
                     val nav = rememberSaveable(saver = Navigator.saver) { Navigator(initialStack ?: listOf(Route.TabRoot(com.polyglot.academy.ui.navigation.Tab.HOME))) }
                     val snackbar = remember { SnackbarHostState() }
-                    val scope = AppScope(services, nav, platformUi, snackbar, p, st)
+                    val scope = remember(services, nav, platformUi, snackbar) { AppScope(services, nav, platformUi, snackbar, profileState, settingsState) }
                     CompositionLocalProvider(LocalApp provides scope) {
                         if (!p.onboardingCompleted) OnboardingFlow() else MainShell(nav)
                         if (services.edition.trialTools) com.polyglot.academy.ui.feature.common.TrialReportButton(maxWidth, maxHeight, Modifier.align(Alignment.CenterStart))
@@ -91,6 +91,7 @@ fun PolyglotApp(services: AppServices, platformUi: PlatformUi, initialStack: Lis
 
 @Composable
 private fun MainShell(nav: Navigator) {
+    com.polyglot.academy.ui.designsystem.MotionProbe("shell")
     val motion = PolyglotTheme.motion
     val reduced = motion.reduced
     PlatformBackHandler(enabled = nav.handlesSystemBack) { nav.systemBack() }

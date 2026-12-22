@@ -13,6 +13,8 @@ CREATE TABLE exercise_attempt (
     user_answer TEXT NOT NULL
 );
 CREATE INDEX exercise_attempt_lang_time ON exercise_attempt(language, answered_at);
+CREATE INDEX exercise_attempt_lang_skill_time ON exercise_attempt(language, skill, answered_at, correct);
+CREATE INDEX exercise_attempt_lang_time_correct ON exercise_attempt(language, answered_at, correct);
 
 CREATE TABLE study_session (
     id TEXT NOT NULL PRIMARY KEY,
@@ -90,6 +92,16 @@ SELECT * FROM exercise_attempt WHERE language = ? ORDER BY answered_at;
 
 recentAttempts:
 SELECT * FROM exercise_attempt WHERE language = ? ORDER BY answered_at DESC LIMIT ?;
+
+-- ARC-09: what the home screen needs from the answers, counted in SQL instead of reading every row.
+skillTallies:
+SELECT skill, COUNT(*) AS total, SUM(correct) AS right FROM exercise_attempt WHERE language = ? GROUP BY skill;
+
+tallyBetween:
+SELECT COUNT(*) AS total, SUM(correct) AS right FROM exercise_attempt WHERE language = ? AND answered_at >= ? AND answered_at < ?;
+
+latestSkillAttempts:
+SELECT * FROM exercise_attempt WHERE language = ? AND skill = ? ORDER BY answered_at DESC, rowid DESC LIMIT ?;
 
 upsertSession:
 INSERT OR REPLACE INTO study_session VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
