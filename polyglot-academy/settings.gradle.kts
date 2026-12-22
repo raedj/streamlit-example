@@ -27,6 +27,7 @@ dependencyResolutionManagement {
 // and an Android SDK are reachable. See docs/BUILD_AND_RELEASE.md.
 val androidEnabled = providers.gradleProperty("polyglot.android").orNull == "true"
 
+include(":content")
 include(":core")
 include(":data")
 include(":uicore")

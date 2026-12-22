@@ -7,7 +7,7 @@ import com.polyglot.academy.core.model.Gloss
 import com.polyglot.academy.core.model.LanguageCode
 import com.polyglot.academy.core.model.PartOfSpeech
 import com.polyglot.academy.core.model.VocabularyItem
-import com.polyglot.academy.core.wordlist.generated.GeneratedWordLists
+import com.polyglot.academy.content.wordlists.GeneratedWordLists
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 

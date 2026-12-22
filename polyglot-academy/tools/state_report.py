@@ -57,6 +57,12 @@ def artifacts(root):
     return out
 
 
+def schema_version(repo):
+    """SQLDelight's schema version: one more than the number of migration files (ARC-15)."""
+    found = glob.glob(os.path.join(repo, 'data', 'src', 'commonMain', 'sqldelight', 'migrations', '*.sqm'))
+    return 1 + max((int(os.path.basename(p).split('.')[0]) for p in found), default=0)
+
+
 def main():
     root = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else REPO
     tests = count_tests(root)
@@ -66,6 +72,7 @@ def main():
         state = json.load(fh)
     state['updated'] = datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
     state['last_tests'] = tests
+    state['schema_version'] = schema_version(REPO)
     state.setdefault('last_build', {})['artifacts'] = artifacts(root)
     with io.open(STATE, 'w', encoding='utf-8', newline='\n') as fh:
         json.dump(state, fh, ensure_ascii=False, indent=2)

@@ -1,6 +1,6 @@
 package com.polyglot.academy.core.mandarin
 
-import com.polyglot.academy.core.mandarin.generated.GeneratedStrokes
+import com.polyglot.academy.content.strokes.GeneratedStrokes
 import kotlin.math.max
 import kotlin.math.sqrt
 

@@ -8,7 +8,9 @@ so neither AGP nor AndroidX can be resolved, and no emulator is available.
 **Consequences:** Logic and data can be compiled and tested now; the Android target is unverified
 until built where Google Maven is reachable. The desktop target doubles as a verification harness.
 
-## ADR-002 Compose Multiplatform 1.7.3 and Kotlin 2.1.21
+## ADR-002 Compose Multiplatform and Kotlin versions (now CMP 1.12.2, Kotlin 2.4.21, AGP 9.5.0, Gradle 9.8.2)
+**Current versions** are in `gradle/libs.versions.toml`; the text below keeps the history (the first choice was
+CMP 1.7.3 with Kotlin 2.1.21).
 **Decision:** CMP 1.7.3 is the newest line whose *compile-time* desktop artifacts resolve from
 Maven Central. Kotlin 2.1.21 matches it. **Note:** at *runtime* every CMP release still needs
 `androidx.collection` and `androidx.lifecycle`, which are Google-only — so the UI could be
@@ -102,3 +104,20 @@ Items reviewed before this version start from their SM-2 state (interval as stab
 SM-2 stays the default. `AlgorithmComparer` replays the learner's saved review log and scores both algorithms' recall
 predictions (log loss); Settings shows the result and suggests FSRS only after 500 scored reviews with a lower error.
 Retention estimates elsewhere still use the SM-2 model. Source: ADVISORY_BOARD REC-006.
+
+## ADR-016 Lists that grow with use live in their own tables
+**Context:** content reports, lesson feedback, usage counts and daily cloud use were lists inside the settings JSON,
+so recording one event rewrote the whole settings document (ARC-02).
+**Decision:** migration 4 (schema v5) gives each its own table; the old lists are moved out of the settings JSON on the
+first start after the upgrade (`SqlStore.moveLegacyLists`) and the settings no longer carry them.
+**Consequences:** one event is one row; exports and restores read and write the tables. The move is covered by
+upgrade tests from v4 data. See `docs/DATABASE_SCHEMA.md`.
+
+## ADR-017 Generated learning data in its own module (`:content`)
+**Context:** `:core` held the domain, the AI code and 11 MB of generated word lists and stroke data (ARC-10), so any
+change to app logic recompiled the data too.
+**Decision:** the generated files (`tools/gen_wordlists.py`, `tools/gen_strokes.py`) are written into the `:content`
+module (in `content/`, beside their source tables), package `com.polyglot.academy.content`. It has no dependencies;
+`:core` uses it with `implementation`, so other modules do not see it.
+**Not done:** a separate `:core-ai` module with Ktor as `implementation`. `AppServices` takes an `HttpClient` in its
+public constructor, so Ktor stays an `api` dependency of `:core` until that constructor changes.
