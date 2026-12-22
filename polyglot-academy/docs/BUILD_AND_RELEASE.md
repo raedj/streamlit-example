@@ -62,7 +62,13 @@ Expect some first-compile issues in `androidApp` and `androidMain` (type-checked
 adb install -r androidApp/build/outputs/apk/debug/androidApp-debug.apk
 ```
 
-## Release signing (needs the owner's key)
+## Keep the debug key
+The app is for the owner's own use (decided 2026-12-22), so the installed APKs are debug builds, all signed by
+`~/.android/debug.keystore` on the build computer. Android installs a new version over the old one only when both have the
+same signature. Keep a second copy of that file on another disk; on a new computer, put it back in the same place before the
+first build. If it is lost: export the data in the app, uninstall it, install the new build and restore the export.
+
+## Release signing (needs the owner's key; only for publishing)
 Create the key once, outside the repository. `keytool` asks for the passwords itself; do not put them on the command line:
 ```bash
 keytool -genkeypair -v -keystore /secure/polyglot.jks -alias polyglot -keyalg RSA -keysize 4096 -validity 10000
