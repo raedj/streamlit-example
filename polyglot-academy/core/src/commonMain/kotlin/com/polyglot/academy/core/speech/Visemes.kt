@@ -15,12 +15,15 @@ object Visemes {
         if (language == LanguageCode.MANDARIN) word.filter { it in '一'..'鿿' }.flatMap { listOf(MouthShape.OPEN, MouthShape.WIDE) }
         else word.lowercase().mapNotNull { shapeOf(it) }
 
-    /** The shape at [phase] (0..1) through the word currently spoken, or REST if nothing is known. */
+    /** The shape at [phase] (0..1) through the word currently spoken; REST if nothing is known and once the word is over (MOT-08). */
     fun shapeAt(word: String?, language: LanguageCode, phase: Float): MouthShape {
         val list = word?.let { shapes(it, language) }.orEmpty()
-        if (list.isEmpty()) return MouthShape.REST
-        return list[(phase.coerceIn(0f, 0.999f) * list.size).toInt()]
+        if (list.isEmpty() || phase >= 1f) return MouthShape.REST
+        return list[(phase.coerceAtLeast(0f) * list.size).toInt()]
     }
+
+    /** How long a word's shapes take: about 95 ms each, at least 200 ms, slower when speech is slowed down (MOT-08). */
+    fun durationMillis(steps: Int, speechRate: Float): Int = (maxOf(200, steps * 95) / speechRate.coerceIn(0.25f, 4f)).toInt()
 
     /** The word containing [charStart] in [text] (TTS range events point at words). */
     fun wordAt(text: String, charStart: Int): String? {

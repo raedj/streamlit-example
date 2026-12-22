@@ -11,6 +11,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -87,23 +88,49 @@ fun TutorAvatar(
     mouthLevel: Float? = null,
     /** Idle breathing and blinking; off by default for small list thumbnails. */
     lively: Boolean = size >= 72.dp || state != AvatarState.IDLE,
+    /** The model is running on this device: the thinking dots stand still and leave the processor to it (NEW-06). */
+    thinkingStill: Boolean = false,
+    /** Where [speakingWord] starts in the text, so a word said twice moves the mouth twice (MOT-08). */
+    speakingAt: Int = -1,
+    /** The speech rate, so the mouth keeps pace with slowed-down speech (MOT-08). */
+    speechRate: Float = 1f,
 ) {
+    MotionProbe("avatar")
     val reduced = PolyglotTheme.motion.reduced
-    val animate = !reduced && state != AvatarState.IDLE
-    val t = if (animate) rememberInfiniteTransition().animateFloat(0f, 1f, PolyglotTheme.motion.loop(if (state == AvatarState.SPEAKING) MotionLoops.AVATAR_TALK else MotionLoops.AVATAR_LISTEN)).value else 0f
-    val phase = if (!reduced && lively) rememberInfiniteTransition().animateFloat(0f, 1f, PolyglotTheme.motion.loop(if (state == AvatarState.IDLE) MotionLoops.AVATAR_DRIFT_IDLE else MotionLoops.AVATAR_DRIFT, linear = true, reverse = false)).value else 0f
-    val pose = AvatarMotion.pose(state == AvatarState.LISTENING, state == AvatarState.SPEAKING, phase)
+    val motion = PolyglotTheme.motion
+    // Every moving value below is read only inside the Canvas, so it redraws the avatar without recomposing it (MOT-03).
+    val animate = !reduced && (state == AvatarState.LISTENING || state == AvatarState.SPEAKING)
+    val talk = if (animate) rememberInfiniteTransition().animateFloat(0f, 1f, motion.loop(if (state == AvatarState.SPEAKING) MotionLoops.AVATAR_TALK else MotionLoops.AVATAR_LISTEN)) else null
+    // Thinking dots move 8 steps a second instead of every frame, and not at all when the model runs here (NEW-06).
+    val dots = remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(state, reduced, thinkingStill) {
+        if (state != AvatarState.THINKING || reduced || thinkingStill) return@LaunchedEffect
+        var step = 0
+        while (true) { delay(MotionLoops.THINKING_STEP.toLong()); step++; dots.floatValue = (step % 8) / 8f }
+    }
+    // Breathing: three breaths at rest and then still, blinking only (MOT-17); it keeps going while listening or
+    // speaking, and pauses while thinking, where the dots show the state.
+    val phase = remember { Animatable(0f) }
+    LaunchedEffect(state, lively, reduced) {
+        if (reduced || !lively || state == AvatarState.THINKING) { phase.snapTo(0f); return@LaunchedEffect }
+        val period = if (state == AvatarState.IDLE) MotionLoops.AVATAR_DRIFT_IDLE else MotionLoops.AVATAR_DRIFT
+        var breaths = 0
+        while (state != AvatarState.IDLE || breaths < AvatarMotion.IDLE_BREATHS) {
+            phase.animateTo(1f, motion.linear(((1f - phase.value) * period).toInt().coerceAtLeast(1)))
+            phase.snapTo(0f)
+            breaths++
+        }
+    }
     var blink by remember { mutableStateOf(false) }
     LaunchedEffect(reduced, lively) {
         if (reduced || !lively) return@LaunchedEffect
         while (true) { delay(AvatarMotion.nextBlinkDelay(Random.nextDouble())); blink = true; delay(AvatarMotion.BLINK_MILLIS); blink = false }
     }
-    // Step through the current word's mouth shapes once, at roughly speaking pace.
-    val wordPhase = remember(speakingWord) { Animatable(0f) }
-    val motion = PolyglotTheme.motion
-    LaunchedEffect(speakingWord) {
+    // Step through the current word's mouth shapes once, at the pace of the speech, and end at rest.
+    val wordPhase = remember(speakingWord, speakingAt) { Animatable(0f) }
+    LaunchedEffect(speakingWord, speakingAt) {
         val steps = speakingWord?.let { Visemes.shapes(it, language).size } ?: 0
-        if (steps > 0 && !reduced) wordPhase.animateTo(1f, motion.linear(maxOf(MotionLoops.MOUTH_MIN, steps * MotionLoops.MOUTH_STEP)))
+        if (steps > 0 && !reduced) wordPhase.animateTo(1f, motion.linear(Visemes.durationMillis(steps, speechRate)))
     }
     // Audio-driven mouth: smoothed so it opens quickly and closes gently.
     val levelAnim = remember { Animatable(0f) }
@@ -111,9 +138,12 @@ fun TutorAvatar(
         val target = if (state == AvatarState.SPEAKING && mouthLevel != null && !reduced) AvatarMotion.mouthOpening(mouthLevel) else 0f
         levelAnim.animateTo(target, androidx.compose.animation.core.tween(if (target > levelAnim.value) MotionLoops.MOUTH_OPEN else MotionLoops.MOUTH_CLOSE))
     }
-    val mouth = if (state == AvatarState.SPEAKING && speakingWord != null && !reduced && mouthLevel == null) Visemes.shapeAt(speakingWord, language, wordPhase.value) else null
+    val wordShapes = state == AvatarState.SPEAKING && speakingWord != null && !reduced && mouthLevel == null
     val face = if (state == AvatarState.THINKING) AvatarMood.THINKING else mood
     Canvas(modifier.size(size).semantics { contentDescription = description }) {
+        val t = if (state == AvatarState.THINKING) dots.floatValue else talk?.value ?: 0f
+        val pose = AvatarMotion.pose(state == AvatarState.LISTENING, state == AvatarState.SPEAKING, phase.value)
+        val mouth = if (wordShapes) Visemes.shapeAt(speakingWord, language, wordPhase.value) else null
         val w = this.size.width; val h = this.size.height
         val accent = Color(spec.accentColor)
         // Backdrop disc.

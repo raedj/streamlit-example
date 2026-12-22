@@ -75,6 +75,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
@@ -521,16 +522,14 @@ fun StateMessage(
 /** Skeleton placeholder; static when reduced motion is on. */
 @Composable
 fun LoadingPlaceholder(label: String, modifier: Modifier = Modifier, rows: Int = 3) {
+    MotionProbe("loading")
     val c = PolyglotTheme.colors
-    val reduced = PolyglotTheme.motion.reduced
-    val alpha = if (reduced) 0.6f else {
-        val t = rememberInfiniteTransition()
-        t.animateFloat(0.35f, 0.8f, PolyglotTheme.motion.loop(MotionLoops.SHIMMER)).value
-    }
+    // Read only while drawing (MOT-03).
+    val pulse = if (PolyglotTheme.motion.reduced) null else rememberInfiniteTransition().animateFloat(0.35f, 0.8f, PolyglotTheme.motion.loop(MotionLoops.SHIMMER))
     Column(modifier.fillMaxWidth().semantics { contentDescription = label; liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         repeat(rows) { i ->
             Box(Modifier.fillMaxWidth(if (i % 2 == 0) 1f else 0.7f).height(if (i == 0) 120.dp else 56.dp)
-                .clip(RoundedCornerShape(PolyglotTheme.radii.lg)).background(c.surfaceElevated.copy(alpha = alpha)))
+                .clip(RoundedCornerShape(PolyglotTheme.radii.lg)).drawBehind { drawRect(c.surfaceElevated.copy(alpha = pulse?.value ?: 0.6f)) })
         }
     }
 }
@@ -580,11 +579,13 @@ enum class MicVisualState { IDLE, LISTENING, PROCESSING, UNAVAILABLE }
 /** Push-to-talk microphone. Listening is shown by colour, a pulsing ring, the icon and the state description. */
 @Composable
 fun MicButton(state: MicVisualState, label: String, stateLabel: String, onClick: () -> Unit, modifier: Modifier = Modifier, level: Float = 0f) {
+    MotionProbe("mic")
     val c = PolyglotTheme.colors
     val listening = state == MicVisualState.LISTENING
+    // Read only in the layer, so the ring grows without recomposing the button (MOT-03).
     val pulse = if (listening && !PolyglotTheme.motion.reduced) {
-        rememberInfiniteTransition().animateFloat(1f, 1.18f, PolyglotTheme.motion.loop(MotionLoops.MIC_PULSE)).value
-    } else 1f
+        rememberInfiniteTransition().animateFloat(1f, 1.18f, PolyglotTheme.motion.loop(MotionLoops.MIC_PULSE))
+    } else null
     val bg = when (state) {
         MicVisualState.LISTENING -> c.error
         MicVisualState.PROCESSING -> c.secondary
@@ -592,7 +593,7 @@ fun MicButton(state: MicVisualState, label: String, stateLabel: String, onClick:
         MicVisualState.IDLE -> c.primary
     }
     Box(modifier.size(84.dp), contentAlignment = Alignment.Center) {
-        if (listening) Box(Modifier.size(84.dp).scale(pulse + level.coerceIn(0f, 1f) * 0.1f).clip(CircleShape).background(c.error.copy(alpha = 0.18f)))
+        if (listening) Box(Modifier.size(84.dp).graphicsLayer { val k = (pulse?.value ?: 1f) + level.coerceIn(0f, 1f) * 0.1f; scaleX = k; scaleY = k }.clip(CircleShape).background(c.error.copy(alpha = 0.18f)))
         Box(
             Modifier.size(68.dp).clip(CircleShape).background(bg)
                 .clickable(enabled = state != MicVisualState.PROCESSING, role = Role.Button, onClickLabel = label, onClick = onClick)

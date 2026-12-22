@@ -1,7 +1,9 @@
 package com.polyglot.academy.ui.feature.practice
 
+import com.polyglot.academy.ui.designsystem.MotionProbe
+import androidx.compose.runtime.withFrameMillis
+import androidx.compose.runtime.mutableDoubleStateOf
 import com.polyglot.academy.ui.designsystem.PolyIcons
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -373,6 +375,21 @@ fun TonesScreen() {
 
 // ---------------- Relaxation ----------------
 
+/** What the relaxation screen writes: it changes a few times a breath, unlike the circle. */
+private data class RelaxShown(val kind: BreathPhaseKind, val secondsLeft: Int, val cycle: Int) {
+    companion object {
+        fun of(f: com.polyglot.academy.core.relax.BreathingFrame) = RelaxShown(f.phase.kind, (f.phase.seconds - f.secondsIntoPhase).toInt().coerceAtLeast(0) + 1, f.cycle)
+    }
+}
+
+/** The circle's size from the breath: it grows on the way in and shrinks on the way out. */
+private fun breathScale(f: com.polyglot.academy.core.relax.BreathingFrame): Float = when (f.phase.kind) {
+    BreathPhaseKind.INHALE -> 0.45f + 0.55f * f.phaseProgress.toFloat()
+    BreathPhaseKind.HOLD -> 1f
+    BreathPhaseKind.EXHALE -> 1f - 0.55f * f.phaseProgress.toFloat()
+    BreathPhaseKind.HOLD_EMPTY -> 0.45f
+}
+
 @Composable
 fun RelaxScreen() {
     val app = LocalApp.current
@@ -381,19 +398,26 @@ fun RelaxScreen() {
     var pattern by remember { mutableStateOf(Relaxation.patterns.first()) }
     var rounds by remember { mutableIntStateOf(3) }
     var running by remember { mutableStateOf(false) }
-    var elapsed by remember { mutableStateOf(0.0) }
+    // The exact time is read only by the circle while it draws; the screen recomposes only when the words or the
+    // seconds on it change (MOT-13).
+    val elapsed = remember { mutableDoubleStateOf(0.0) }
+    var shown by remember { mutableStateOf(RelaxShown.of(Relaxation.frameAt(pattern, 0.0, rounds))) }
     var finished by remember { mutableStateOf(false) }
+    val reduced = PolyglotTheme.motion.reduced
     LaunchedEffect(running) {
         if (!running) return@LaunchedEffect
         val start = app.services.clock.nowMillis()
         val sess = app.services.study.startSession(app.profile.activeLearningLanguage, SessionKind.RELAXATION, pattern.id)
         while (isActive && running) {
-            elapsed = (app.services.clock.nowMillis() - start) / 1000.0
-            if (Relaxation.frameAt(pattern, elapsed, rounds).finished) {
+            elapsed.doubleValue = (app.services.clock.nowMillis() - start) / 1000.0
+            val frame = Relaxation.frameAt(pattern, elapsed.doubleValue, rounds)
+            shown = RelaxShown.of(frame)
+            if (frame.finished) {
                 running = false; finished = true
-                app.services.study.updateSession(sess, rounds, rounds, true, elapsed.toInt())
+                app.services.study.updateSession(sess, rounds, rounds, true, elapsed.doubleValue.toInt())
             }
-            delay(100)
+            // Every frame for a smooth circle; with reduced motion it stands still, so ten checks a second are enough.
+            if (reduced) delay(100) else withFrameMillis { }
         }
     }
     ScrollScreen(s[K.RELAX_TITLE]) {
@@ -404,28 +428,22 @@ fun RelaxScreen() {
             Text(s[K.RELAX_ROUNDS], style = MaterialTheme.typography.titleSmall)
             ChipGroup(listOf(2, 3, 5, 8), setOf(rounds), { it.toString() }, { rounds = it })
             if (finished) { Banner(BannerKind.SUCCESS, s[K.RELAX_DONE]); Text(s[K.RELAX_REFLECT], style = MaterialTheme.typography.bodyMedium) }
-            PrimaryButton(s[K.RELAX_START], { elapsed = 0.0; finished = false; running = true }, Modifier.fillMaxWidth())
+            PrimaryButton(s[K.RELAX_START], { elapsed.doubleValue = 0.0; shown = RelaxShown.of(Relaxation.frameAt(pattern, 0.0, rounds)); finished = false; running = true }, Modifier.fillMaxWidth())
         } else {
-            val frame = Relaxation.frameAt(pattern, elapsed, rounds)
-            val label = when (frame.phase.kind) { BreathPhaseKind.INHALE -> s[K.RELAX_INHALE]; BreathPhaseKind.HOLD -> s[K.RELAX_HOLD]; BreathPhaseKind.EXHALE -> s[K.RELAX_EXHALE]; BreathPhaseKind.HOLD_EMPTY -> s[K.RELAX_HOLD_EMPTY] }
-            val target = when (frame.phase.kind) {
-                BreathPhaseKind.INHALE -> 0.45f + 0.55f * frame.phaseProgress.toFloat()
-                BreathPhaseKind.HOLD -> 1f
-                BreathPhaseKind.EXHALE -> 1f - 0.55f * frame.phaseProgress.toFloat()
-                BreathPhaseKind.HOLD_EMPTY -> 0.45f
-            }
-            val scale by animateFloatAsState(if (PolyglotTheme.motion.reduced) 0.75f else target, PolyglotTheme.motion.tween(com.polyglot.academy.ui.designsystem.MotionToken.MICRO))
+            MotionProbe("relax")
+            val label = when (shown.kind) { BreathPhaseKind.INHALE -> s[K.RELAX_INHALE]; BreathPhaseKind.HOLD -> s[K.RELAX_HOLD]; BreathPhaseKind.EXHALE -> s[K.RELAX_EXHALE]; BreathPhaseKind.HOLD_EMPTY -> s[K.RELAX_HOLD_EMPTY] }
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box(Modifier.size(220.dp), contentAlignment = Alignment.Center) {
                     Canvas(Modifier.size(220.dp)) {
+                        val scale = if (reduced) 0.75f else breathScale(Relaxation.frameAt(pattern, elapsed.doubleValue, rounds))
                         drawCircle(c.primary.copy(alpha = 0.15f), size.minDimension / 2)
                         drawCircle(c.primary.copy(alpha = 0.55f), size.minDimension / 2 * scale, Offset(size.width / 2, size.height / 2))
                     }
                     Text(label, style = MaterialTheme.typography.headlineSmall, color = c.textPrimary, textAlign = TextAlign.Center,
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                 }
-                Text(s.f(K.RELAX_SECONDS, (frame.phase.seconds - frame.secondsIntoPhase).toInt().coerceAtLeast(0) + 1), style = MaterialTheme.typography.titleMedium)
-                Text(s.f(K.RELAX_CYCLE, frame.cycle + 1, rounds), color = c.textSecondary)
+                Text(s.f(K.RELAX_SECONDS, shown.secondsLeft), style = MaterialTheme.typography.titleMedium)
+                Text(s.f(K.RELAX_CYCLE, shown.cycle + 1, rounds), color = c.textSecondary)
                 SecondaryButton(s[K.RELAX_STOP], { running = false }, Modifier.fillMaxWidth())
             }
         }

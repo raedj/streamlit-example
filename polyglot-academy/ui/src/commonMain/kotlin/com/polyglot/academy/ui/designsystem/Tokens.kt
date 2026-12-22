@@ -174,8 +174,8 @@ object MotionLoops {
     const val AVATAR_LISTEN = 900
     const val AVATAR_DRIFT_IDLE = 4200
     const val AVATAR_DRIFT = 2400
-    const val MOUTH_STEP = 95
-    const val MOUTH_MIN = 200
+    /** The thinking dots move one step at a time, 8 steps a second (NEW-06). */
+    const val THINKING_STEP = 125
     const val MOUTH_OPEN = 60
     const val MOUTH_CLOSE = 180
     const val SHAKE_STEP = 45
@@ -212,3 +212,13 @@ val LocalSpacing = staticCompositionLocalOf { Spacing() }
 val LocalRadii = staticCompositionLocalOf { Radii() }
 val LocalElevations = staticCompositionLocalOf { Elevations() }
 val LocalMotion = staticCompositionLocalOf { MotionPrefs(reduced = false) }
+
+/** Tests count how often the moving parts recompose through this (MOT-03); always null in the app. */
+internal val LocalMotionProbe = staticCompositionLocalOf<((String) -> Unit)?> { null }
+
+/** Lets a test count recompositions of [name]; never skipped, so it runs every time its caller recomposes. */
+@androidx.compose.runtime.Composable
+@androidx.compose.runtime.NonRestartableComposable
+internal fun MotionProbe(name: String) {
+    LocalMotionProbe.current?.let { probe -> androidx.compose.runtime.SideEffect { probe(name) } }
+}

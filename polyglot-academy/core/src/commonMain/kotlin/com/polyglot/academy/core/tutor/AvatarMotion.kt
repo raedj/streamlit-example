@@ -52,4 +52,7 @@ object AvatarMotion {
     fun nextBlinkDelay(random: Double): Long = (2_400 + random * 3_600).toLong()
 
     const val BLINK_MILLIS = 130L
+
+    /** Breaths at rest before the avatar holds still, blinking only (MOT-17): with the 4.2 s breath, about 12.6 s. */
+    const val IDLE_BREATHS = 3
 }

@@ -17,6 +17,14 @@ class VisemesTest {
         assertEquals(MouthShape.OPEN, Visemes.shapeAt("mama", LanguageCode.ENGLISH, 0.99f))
     }
 
+    /** MOT-08: the mouth closes when the word is over, and slowed-down speech gives the shapes more time. */
+    @Test fun theMouthEndsAtRestAndKeepsPaceWithTheSpeech() {
+        assertEquals(MouthShape.REST, Visemes.shapeAt("mama", LanguageCode.ENGLISH, 1f))
+        assertEquals(400, Visemes.durationMillis(4, 0.95f))
+        assertEquals(200, Visemes.durationMillis(1, 1f))
+        assertEquals(2 * Visemes.durationMillis(4, 1f), Visemes.durationMillis(4, 0.5f))
+    }
+
     @Test fun wordAtUsesTtsCharOffsets() {
         val text = "Where is the station?"
         assertEquals("the", Visemes.wordAt(text, 9))

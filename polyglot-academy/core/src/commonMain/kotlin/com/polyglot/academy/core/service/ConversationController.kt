@@ -95,6 +95,8 @@ data class ConversationState(
     val missionConfirmed: Boolean = false,
     /** The word the speech engine reports it is saying now (null if the engine gives no progress). */
     val speakingWord: String? = null,
+    /** Where that word starts in the spoken text, so the same word said twice moves the mouth twice (MOT-08). */
+    val speakingAt: Int = -1,
     /** The topic of a free conversation the learner chose, if any. */
     val topic: String? = null,
     /** "Talk freely": corrections are kept for the summary and not shown during the conversation (REC-018). */
@@ -325,9 +327,9 @@ class ConversationController(
             synthesizer.speak(spoken, localeTag, _state.value.speechRate).collect { e ->
                 when (e) {
                     SynthesisEvent.Started -> dispatch(VoiceEvent.SpeakStarted(turn.id))
-                    SynthesisEvent.Done -> { dispatch(VoiceEvent.SpeakFinished); _state.update { it.copy(speakingWord = null) } }
-                    is SynthesisEvent.Error -> { dispatch(VoiceEvent.SpeakFailed(e.kind)); _state.update { it.copy(speakingWord = null) } }
-                    is SynthesisEvent.Progress -> _state.update { it.copy(speakingWord = Visemes.wordAt(spoken, e.charStart)) }
+                    SynthesisEvent.Done -> { dispatch(VoiceEvent.SpeakFinished); _state.update { it.copy(speakingWord = null, speakingAt = -1) } }
+                    is SynthesisEvent.Error -> { dispatch(VoiceEvent.SpeakFailed(e.kind)); _state.update { it.copy(speakingWord = null, speakingAt = -1) } }
+                    is SynthesisEvent.Progress -> _state.update { it.copy(speakingWord = Visemes.wordAt(spoken, e.charStart), speakingAt = e.charStart) }
                 }
             }
         }
@@ -338,7 +340,7 @@ class ConversationController(
 
     fun stopSpeaking() {
         synthesizer.stop(); speakJob?.cancel(); dispatch(VoiceEvent.SpeakFinished)
-        _state.update { it.copy(speakingWord = null) }
+        _state.update { it.copy(speakingWord = null, speakingAt = -1) }
     }
 
     fun startListening() {
