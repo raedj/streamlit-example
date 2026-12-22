@@ -1,5 +1,6 @@
 package com.polyglot.academy.ui.feature.lesson
 
+import com.polyglot.academy.ui.designsystem.StepTransition
 import com.polyglot.academy.ui.designsystem.PolyIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -347,7 +348,11 @@ private fun LessonPlayer(lesson: Lesson, restart: Boolean, onRetry: () -> Unit) 
                         Banner(BannerKind.WARNING, s.f(K.LISTEN_NO_VOICE, Labels.language(s, lesson.language)))
                         if (!answered) SecondaryButton(s[K.LISTEN_SKIP], { advance() }, Modifier.fillMaxWidth())
                     }
-                    key(index, attempt) { ExerciseView(ex, ctx, answered) { onAnswer(ex, it) } }
+                    // The next exercise slides in reading direction (MOT-10).
+                    StepTransition(index, { it }) { i ->
+                        val shown = lesson.exercises[i]
+                        key(i, attempt) { ExerciseView(shown, ctx, answered && i == index) { onAnswer(shown, it) } }
+                    }
                     }, second = {
                     val a = lastAnswer
                     if (!(answered && a != null) && twoPanes) {
@@ -378,9 +383,8 @@ private fun SummaryView(lesson: Lesson, sum: Summary, onRetry: () -> Unit, onPra
     val passed = sum.score >= com.polyglot.academy.core.model.LessonProgress.PASS_THRESHOLD
     // UX-05: the result in a few lines, then one primary action. The details open on demand below it.
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        ProgressRing(sum.score.toFloat(), description = s.f(K.SUMMARY_SCORE_DESC, pct), size = 120.dp, color = if (passed) c.success else c.accent) {
-            Text(s.f(K.SUMMARY_SCORE, pct), style = PolyglotTheme.learning.stat)
-        }
+        com.polyglot.academy.ui.designsystem.LessonResult(sum.score.toFloat(), passed, s.f(K.SUMMARY_SCORE_DESC, pct), { s.f(K.SUMMARY_SCORE, it) },
+            if (passed) c.success else c.accent)
         Text(s[K.SUMMARY_TITLE], style = MaterialTheme.typography.headlineSmall)
         val stats = listOfNotNull(
             s.f(K.SUMMARY_CORRECT, sum.correct, sum.total).takeIf { sum.total > 0 },

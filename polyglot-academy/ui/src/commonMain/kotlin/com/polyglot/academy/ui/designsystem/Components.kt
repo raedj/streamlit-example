@@ -168,10 +168,12 @@ fun PrimaryButton(
     loadingLabel: String? = null,
 ) {
     val c = PolyglotTheme.colors
+    val press = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     Button(
         onClick = onClick,
         enabled = enabled && !loading,
-        modifier = modifier.heightIn(min = 52.dp).semantics { if (loading && loadingLabel != null) stateDescription = loadingLabel },
+        interactionSource = press,
+        modifier = modifier.pressScale(press).heightIn(min = 52.dp).semantics { if (loading && loadingLabel != null) stateDescription = loadingLabel },
         shape = RoundedCornerShape(PolyglotTheme.radii.md),
         colors = ButtonDefaults.buttonColors(containerColor = c.primary, contentColor = c.onPrimary, disabledContainerColor = c.disabled, disabledContentColor = c.onDisabled),
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
@@ -221,8 +223,10 @@ fun PolyCard(
     val c = PolyglotTheme.colors
     val shape = RoundedCornerShape(PolyglotTheme.radii.lg)
     val base = modifier.fillMaxWidth()
+    val press = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     Card(
-        modifier = if (onClick != null) base.clip(shape).clickable(onClickLabel = onClickLabel, role = Role.Button, onClick = onClick) else base,
+        modifier = if (onClick != null) base.pressScale(press).clip(shape)
+            .clickable(press, androidx.compose.foundation.LocalIndication.current, onClickLabel = onClickLabel, role = Role.Button, onClick = onClick) else base,
         shape = shape,
         colors = CardDefaults.cardColors(containerColor = containerColor, contentColor = c.textPrimary),
         // A card that can be tapped has a clearer edge than one that only holds text (ART-16).
@@ -674,7 +678,7 @@ fun FeedbackPanel(correct: Boolean, title: String, detail: String?, modifier: Mo
     LaunchedEffect(Unit) {
         if (motion.reduced) return@LaunchedEffect
         launch { pop.animateTo(1f, motion.bouncySpring()) }
-        if (!correct) for (x in listOf(10f, -8f, 6f, -4f, 0f)) shake.animateTo(x, motion.linear(MotionLoops.SHAKE_STEP))
+        if (!correct) for (x in MotionLoops.SHAKE) shake.animateTo(x, motion.linear(MotionLoops.SHAKE_STEP))
     }
     AnimatedVisibility(visible, enter = fadeIn(motion.tween(MotionToken.SHORT)) + androidx.compose.animation.slideInVertically(motion.tween(MotionToken.MEDIUM)) { it / 3 }, exit = fadeOut(motion.tween(MotionToken.MICRO))) {
         Column(

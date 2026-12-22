@@ -48,7 +48,9 @@ class ReducedMotionTest {
                 AppUnderTest(app, listOf(Route.TabRoot(Tab.HOME)), platformUi = phone(removesAnimations = false))
             }
         }
-        waitUntil(timeoutMillis = 10_000) { last.isNotEmpty() }
+        // Until the saved settings are read the app uses the defaults, so wait for them rather than the first frame.
+        waitUntil(timeoutMillis = 10_000) { last == "reduced" }
+        mainClock.advanceTimeBy(1_000)
         assertEquals("reduced", last)
     }
 

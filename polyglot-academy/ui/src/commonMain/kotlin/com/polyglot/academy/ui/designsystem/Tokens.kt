@@ -179,6 +179,8 @@ object MotionLoops {
     const val MOUTH_OPEN = 60
     const val MOUTH_CLOSE = 180
     const val SHAKE_STEP = 45
+    /** A wrong answer nudges the panel 6, 4 and 2 dp and stops, in 180 ms: a sign, not a punishment (MOT-12). */
+    val SHAKE = listOf(6f, -4f, 2f, 0f)
 }
 
 /** Motion preferences resolved from settings and the device, with the specs built from the tokens. */

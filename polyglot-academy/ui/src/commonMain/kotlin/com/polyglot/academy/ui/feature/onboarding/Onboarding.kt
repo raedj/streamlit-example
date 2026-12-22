@@ -1,5 +1,6 @@
 package com.polyglot.academy.ui.feature.onboarding
 
+import com.polyglot.academy.ui.designsystem.StepTransition
 import com.polyglot.academy.ui.designsystem.PolyIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -148,6 +149,9 @@ fun OnboardingFlow() {
                 Modifier.widthIn(max = 640.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                // Steps slide in reading direction (MOT-10).
+                StepTransition(step, { steps.indexOf(it) }) { step ->
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 when (step) {
                     Step.WELCOME -> Welcome()
                     Step.NATIVE -> {
@@ -253,6 +257,8 @@ fun OnboardingFlow() {
                         }
                         AppTextField(name, { name = it.take(40) }, s[K.ONB_NAME_LABEL])
                     }
+                }
+                }
                 }
             }
         }
