@@ -4,11 +4,16 @@ import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.post
+import io.ktor.client.request.preparePost
 import io.ktor.client.request.setBody
+import io.ktor.client.statement.bodyAsChannel
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.contentType
+import io.ktor.utils.io.readLine
+import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withTimeout
@@ -62,6 +67,71 @@ internal suspend fun postJson(
         throw AiError.InvalidResponse(provider, "body is not a JSON object")
     }
 }
+
+/**
+ * Sends [body] and reads the answer as server-sent events (ARC-14), giving each event's JSON to [onEvent]. A server
+ * that ignores the wish to stream and answers in one piece is accepted: its JSON is returned, otherwise null.
+ * [timeoutMillis] is how long the server may stay silent, not how long the whole answer may take.
+ */
+internal suspend fun postEvents(
+    client: HttpClient, provider: ProviderId, url: String, headers: Map<String, String>, body: JsonObject, timeoutMillis: Long,
+    onEvent: (JsonObject) -> Unit,
+): JsonObject? {
+    try {
+        // The limit is renewed with every line, so the request runs outside it and is cancelled when it passes.
+        return kotlinx.coroutines.coroutineScope {
+            val activity = kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED)
+            val request = async {
+                client.preparePost(url) {
+                    contentType(ContentType.Application.Json)
+                    headers.forEach { (k, v) -> header(k, v) }
+                    setBody(body.toString())
+                }.execute { response ->
+                    val status = response.status.value
+                    if (status !in 200..299 || response.contentType()?.match(ContentType.Text.EventStream) != true) {
+                        val text = response.bodyAsText()
+                        if (status !in 200..299) throw classifyHttpError(provider, status, text, response.headers[HttpHeaders.RetryAfter]?.toLongOrNull()?.times(1000))
+                        return@execute parseObject(provider, text)
+                    }
+                    val lines = response.bodyAsChannel()
+                    val data = StringBuilder()
+                    while (true) {
+                        val line = lines.readLine()
+                        activity.trySend(Unit)
+                        if (line != null && line.startsWith("data:")) data.append(line.substring(5).trimStart())
+                        // An empty line ends an event; so does the end of the answer. Lines starting with ':' only keep the connection open.
+                        else if (line.isNullOrEmpty() && data.isNotEmpty()) {
+                            val text = data.toString(); data.clear()
+                            if (text.trim() == "[DONE]") break
+                            val event = parseObject(provider, text)
+                            // A failure after the answer has begun comes as an event, because the status was already sent.
+                            if (event["error"] != null && event["error"] !is kotlinx.serialization.json.JsonNull) throw classifyHttpError(provider, event.path("error", "code").int() ?: 500, text, null)
+                            onEvent(event)
+                        }
+                        if (line == null) break
+                    }
+                    null
+                }
+            }
+            // A timeout alone would only end this coroutine quietly, so it is turned into an error that stops the request.
+            val watch = launch {
+                while (true) kotlinx.coroutines.withTimeoutOrNull(timeoutMillis) { activity.receive() } ?: throw AiError.Timeout(provider)
+            }
+            request.await().also { watch.cancel() }
+        }
+    } catch (e: TimeoutCancellationException) {
+        throw AiError.Timeout(provider)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: AiError) {
+        throw e
+    } catch (e: Exception) {
+        throw AiError.Network(provider, networkFailureKind(e))
+    }
+}
+
+private fun parseObject(provider: ProviderId, text: String): JsonObject =
+    try { providerJson.parseToJsonElement(text).jsonObject } catch (e: Exception) { throw AiError.InvalidResponse(provider, "body is not a JSON object") }
 
 internal suspend fun getJson(client: HttpClient, provider: ProviderId, url: String, headers: Map<String, String>, timeoutMillis: Long): JsonObject {
     val status: Int

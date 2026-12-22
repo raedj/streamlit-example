@@ -44,6 +44,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -242,13 +244,25 @@ private fun Transcript(state: ConversationState, controller: ConversationControl
     var saveTarget by remember { mutableStateOf<ConversationTurn?>(null) }
     // A jump instead of a glide when motion is reduced (MOT-05).
     val reduced = PolyglotTheme.motion.reduced
-    LaunchedEffect(state.turns.size) {
+    val writing = state.partialReply
+    LaunchedEffect(state.turns.size, writing != null) {
         if (state.turns.isEmpty()) return@LaunchedEffect
         if (reduced) listState.scrollToItem(state.turns.size) else listState.animateScrollToItem(state.turns.size)
     }
     LazyColumn(modifier.fillMaxWidth(), state = listState, contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         items(state.turns, key = { it.id }) { turn ->
             if (turn.speaker == Speaker.LEARNER) LearnerBubble(turn, lang, state.holdCorrections) else TutorBubble(turn, state, controller, lang) { saveTarget = turn }
+        }
+        // The reply as the tutor writes it (ARC-14). A screen reader waits for the finished one instead of hearing pieces.
+        if (writing != null) item(key = "writing") {
+            Column(
+                Modifier.clearAndSetSemantics { }.testTag("tutor-writing").widthIn(max = 560.dp)
+                    .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 16.dp, bottomEnd = 16.dp, bottomStart = 16.dp)).background(PolyglotTheme.colors.card).padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(state.tutor.name, style = MaterialTheme.typography.labelMedium, color = PolyglotTheme.colors.primary)
+                LearningText(writing, lang, style = MaterialTheme.typography.bodyLarge)
+            }
         }
         item {
             val engine = state.engine

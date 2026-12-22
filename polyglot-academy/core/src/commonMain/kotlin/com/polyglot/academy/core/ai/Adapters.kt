@@ -108,6 +108,11 @@ open class OpenAiCompatibleProvider(
             if (usesOpenAiParameters) put("max_completion_tokens", limit) else put("max_tokens", limit)
             if (!(usesOpenAiParameters && isReasoningModel(model))) put("temperature", request.temperature)
             if (request.expectJson) putJsonObject("response_format") { put("type", "json_object") }
+            if (request.onPartial != null) {
+                put("stream", true)
+                // Asked only where it is documented; elsewhere the daily limit counts an estimate from the text.
+                if (descriptor.id == ProviderId.OPENAI || descriptor.id == ProviderId.DEEPSEEK) putJsonObject("stream_options") { put("include_usage", true) }
+            }
             putJsonArray("messages") {
                 addJsonObject { put("role", "system"); put("content", request.system) }
                 request.messages.forEach { m ->
@@ -124,7 +129,8 @@ open class OpenAiCompatibleProvider(
                 }
             }
         }
-        val json = postJson(client, descriptor.id, url, headers, body, request.timeoutMillis)
+        val json = if (request.onPartial == null) postJson(client, descriptor.id, url, headers, body, request.timeoutMillis)
+        else streamed(url, headers, body, request)
         val choice = json.path("choices", 0)
         if (choice.path("finish_reason").str() == "content_filter") throw AiError.ContentFiltered(descriptor.id)
         val text = choice.path("message", "content").str()?.takeIf { it.isNotEmpty() || choice.path("finish_reason").str() != "length" }
@@ -132,6 +138,25 @@ open class OpenAiCompatibleProvider(
                 if (choice.path("finish_reason").str() == "length") "the answer was cut off before any text (length)" else "missing choices[0].message.content")
         return ChatResponse(text, descriptor.id, json.path("model").str() ?: model,
             json.path("usage", "prompt_tokens").int(), json.path("usage", "completion_tokens").int())
+    }
+
+    /** The streamed pieces put together in the shape of an ordinary answer, so both are checked in the same way. */
+    private suspend fun streamed(url: String, headers: Map<String, String>, body: JsonObject, request: ChatRequest): JsonObject {
+        val text = StringBuilder(); var finish: String? = null; var name: String? = null; var usage: JsonObject? = null
+        postEvents(client, descriptor.id, url, headers, body, request.timeoutMillis) { e ->
+            e.path("model").str()?.let { name = it }
+            (e["usage"] as? JsonObject)?.let { usage = it }
+            val choice = e.path("choices", 0)
+            choice.path("finish_reason").str()?.let { finish = it }
+            choice.path("delta", "content").str()?.takeIf { it.isNotEmpty() }?.let { text.append(it); request.onPartial?.invoke(text.toString()) }
+        }?.let { return it }
+        return buildJsonObject {
+            name?.let { put("model", it) }; usage?.let { put("usage", it) }
+            putJsonArray("choices") { addJsonObject {
+                finish?.let { put("finish_reason", it) }
+                if (text.isNotEmpty()) putJsonObject("message") { put("content", text.toString()) }
+            } }
+        }
     }
 }
 
@@ -161,6 +186,7 @@ class AnthropicProvider(
             put("max_tokens", request.maxOutputTokens)
             put("temperature", request.temperature)
             put("system", request.system)
+            if (request.onPartial != null) put("stream", true)
             putJsonArray("messages") {
                 request.messages.forEach { m ->
                     addJsonObject {
@@ -179,13 +205,29 @@ class AnthropicProvider(
                 }
             }
         }
-        val json = postJson(client, descriptor.id, "$baseUrl/messages", headers(), body, request.timeoutMillis)
+        val json = if (request.onPartial == null) postJson(client, descriptor.id, "$baseUrl/messages", headers(), body, request.timeoutMillis) else streamed(body, request)
         val content = json["content"] as? JsonArray ?: throw AiError.InvalidResponse(descriptor.id, "missing content")
         if (json.path("stop_reason").str() == "refusal") throw AiError.ContentFiltered(descriptor.id)
         val text = content.mapNotNull { block -> if (block.path("type").str() == "text") block.path("text").str() else null }.joinToString("")
         if (text.isEmpty()) throw AiError.InvalidResponse(descriptor.id, "no text blocks")
         return ChatResponse(text, descriptor.id, json.path("model").str() ?: model,
             json.path("usage", "input_tokens").int(), json.path("usage", "output_tokens").int())
+    }
+
+    private suspend fun streamed(body: JsonObject, request: ChatRequest): JsonObject {
+        val text = StringBuilder(); var stop: String? = null; var name: String? = null; var input: Int? = null; var output: Int? = null
+        postEvents(client, descriptor.id, "$baseUrl/messages", headers(), body, request.timeoutMillis) { e ->
+            when (e.path("type").str()) {
+                "message_start" -> { name = e.path("message", "model").str(); input = e.path("message", "usage", "input_tokens").int() }
+                "content_block_delta" -> e.path("delta", "text").str()?.let { text.append(it); request.onPartial?.invoke(text.toString()) }
+                "message_delta" -> { e.path("delta", "stop_reason").str()?.let { stop = it }; e.path("usage", "output_tokens").int()?.let { output = it } }
+            }
+        }?.let { return it }
+        return buildJsonObject {
+            name?.let { put("model", it) }; stop?.let { put("stop_reason", it) }
+            putJsonArray("content") { if (text.isNotEmpty()) addJsonObject { put("type", "text"); put("text", text.toString()) } }
+            putJsonObject("usage") { input?.let { put("input_tokens", it) }; output?.let { put("output_tokens", it) } }
+        }
     }
 }
 
@@ -231,7 +273,8 @@ class GeminiProvider(
             }
         }
         val headers = mapOf("x-goog-api-key" to requireKey())
-        val json = postJson(client, descriptor.id, "$baseUrl/models/$model:generateContent", headers, body, request.timeoutMillis)
+        val json = if (request.onPartial == null) postJson(client, descriptor.id, "$baseUrl/models/$model:generateContent", headers, body, request.timeoutMillis)
+        else streamed(headers, body, request)
         if (json.path("promptFeedback", "blockReason") != null) throw AiError.ContentFiltered(descriptor.id)
         val candidate = json.path("candidates", 0)
         if (candidate.path("finishReason").str() == "SAFETY") throw AiError.ContentFiltered(descriptor.id)
@@ -241,6 +284,25 @@ class GeminiProvider(
         if (text.isEmpty()) throw AiError.InvalidResponse(descriptor.id, "empty text")
         return ChatResponse(text, descriptor.id, json.path("modelVersion").str() ?: model,
             json.path("usageMetadata", "promptTokenCount").int(), json.path("usageMetadata", "candidatesTokenCount").int())
+    }
+
+    private suspend fun streamed(headers: Map<String, String>, body: JsonObject, request: ChatRequest): JsonObject {
+        val text = StringBuilder(); var last: JsonObject? = null; var finish: String? = null; var blocked: kotlinx.serialization.json.JsonElement? = null
+        postEvents(client, descriptor.id, "$baseUrl/models/$model:streamGenerateContent?alt=sse", headers, body, request.timeoutMillis) { e ->
+            last = e
+            e.path("promptFeedback")?.let { blocked = it }
+            e.path("candidates", 0, "finishReason").str()?.let { finish = it }
+            val more = (e.path("candidates", 0, "content", "parts") as? JsonArray).orEmpty().mapNotNull { it.path("text").str() }.joinToString("")
+            if (more.isNotEmpty()) { text.append(more); request.onPartial?.invoke(text.toString()) }
+        }?.let { return it }
+        return buildJsonObject {
+            last?.get("modelVersion")?.let { put("modelVersion", it) }; last?.get("usageMetadata")?.let { put("usageMetadata", it) }
+            blocked?.let { put("promptFeedback", it) }
+            putJsonArray("candidates") { addJsonObject {
+                finish?.let { put("finishReason", it) }
+                if (text.isNotEmpty()) putJsonObject("content") { putJsonArray("parts") { addJsonObject { put("text", text.toString()) } } }
+            } }
+        }
     }
 }
 

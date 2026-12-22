@@ -16,6 +16,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.polyglot.academy.core.content.Curriculum
 import com.polyglot.academy.core.model.Skill
@@ -62,7 +64,7 @@ fun PlanScreen() {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = item.completed, onCheckedChange = { done ->
                             scope.launch { override = app.services.plans.setCompleted(item.id, done) }
-                        })
+                        }, modifier = Modifier.semantics { contentDescription = itemTitle(s, item) })
                         Spacer(Modifier.width(8.dp))
                         Column(Modifier.weight(1f)) {
                             Text(itemTitle(s, item), style = MaterialTheme.typography.titleSmall)

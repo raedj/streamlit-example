@@ -80,6 +80,12 @@ data class ChatRequest(
      * only answers as a fallback after a cloud provider failed (ARC-01). Null: the same request for every provider.
      */
     val onDeviceVariant: ChatRequest? = null,
+    /**
+     * Called with all the text received so far each time more arrives, when the provider can send its answer as it is
+     * written (ARC-14). It starts again from the beginning if the request is retried or another provider takes over.
+     * Null: the answer is asked for in one piece.
+     */
+    val onPartial: ((String) -> Unit)? = null,
 )
 
 data class ChatResponse(

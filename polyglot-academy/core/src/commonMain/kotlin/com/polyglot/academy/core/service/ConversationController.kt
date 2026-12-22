@@ -101,6 +101,8 @@ data class ConversationState(
     val topic: String? = null,
     /** "Talk freely": corrections are kept for the summary and not shown during the conversation (REC-018). */
     val holdCorrections: Boolean = false,
+    /** What the AI tutor has written of its reply so far, while it is still writing (ARC-14). */
+    val partialReply: String? = null,
 ) {
     /** Free conversation (no scenario or mission) without an AI tutor: the offline partner can only follow a short script. */
     val freeTalkNeedsAi: Boolean get() = scenario == null && mission == null && engine is TutorEngineMode.Offline
@@ -291,7 +293,10 @@ class ConversationController(
         // A mission conversation always begins with the start signal, so the model sees why it spoke first.
         val fullHistory = override ?: if (aiOpensItself) listOf(com.polyglot.academy.core.ai.ChatMessage(com.polyglot.academy.core.ai.ChatRole.USER, TutorPromptBuilder.START_SIGNAL)) + fullTurns else fullTurns
         val compact = ChatRequest(TutorPromptBuilder.compactPrompt(ctx), override ?: TutorPromptBuilder.history(spoken, maxTurns = 6), setOf(DataCategory.CONVERSATION_TEXT), expectJson = false)
-        val outcome = providers.execute(AiCapability.CHAT, ChatRequest(TutorPromptBuilder.systemPrompt(ctx), fullHistory, setOf(DataCategory.CONVERSATION_TEXT), expectJson = true, onDeviceVariant = compact))
+        val outcome = providers.execute(AiCapability.CHAT, ChatRequest(TutorPromptBuilder.systemPrompt(ctx), fullHistory, setOf(DataCategory.CONVERSATION_TEXT), expectJson = true, onDeviceVariant = compact,
+            onPartial = { raw -> TutorResponseParser.partialReply(raw).let { p -> _state.update { if (it.partialReply == p) it else it.copy(partialReply = p) } } }))
+        // A failed attempt's half reply goes at once; a finished one stays until its turn takes its place.
+        if (outcome is AiOutcome.Failure) _state.update { it.copy(partialReply = null) }
         return when (outcome) {
             is AiOutcome.Success -> {
                 warmUpPending = false
@@ -314,7 +319,7 @@ class ConversationController(
             createdAtMillis = clock.nowMillis(), producedBy = reply.producedBy,
         )
         conversations.addTurn(turn)
-        _state.update { it.copy(turns = it.turns + turn) }
+        _state.update { it.copy(turns = it.turns + turn, partialReply = null) }
         if (autoplay && _state.value.ttsAvailable) speak(turn)
         if (reply.finished) end()
     }

@@ -925,6 +925,17 @@ class UiFlowTest {
         assertEquals("WARNING", banner[androidx.compose.ui.semantics.SemanticsProperties.StateDescription])
     }
 
+    /** A tick box says which task it ticks: alone, a screen reader said only "checkbox, not ticked". */
+    @Test fun everyTaskOfThePlanHasANamedTickBox() = runDesktopComposeUiTest(800, 1700) {
+        val app = TestApp(); app.profile(); app.seedActivity()
+        setContent { AppUnderTest(app, listOf(Route.TabRoot(Tab.HOME), Route.Plan)) }
+        waitUntil(timeoutMillis = 10_000) { onAllNodes(androidx.compose.ui.test.isToggleable()).fetchSemanticsNodes().isNotEmpty() }
+        val names = onAllNodes(androidx.compose.ui.test.isToggleable()).fetchSemanticsNodes().map { n ->
+            n.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription) { null }?.joinToString().orEmpty()
+        }
+        assertTrue(names.all { it.isNotBlank() } && names.toSet().size > 1, names.toString())
+    }
+
     /**
      * Everything that can be pressed on the main screens has a name a screen reader can say: its own text,
      * or a content description. One list of the screens, in both interface languages.
@@ -944,6 +955,15 @@ class UiFlowTest {
             current = route
             waitForIdle()
             runCatching { waitUntil(timeoutMillis = 5_000) { onAllNodes(androidx.compose.ui.test.hasClickAction()).fetchSemanticsNodes().isNotEmpty() } }
+            // Data arrives after the frame: the screen is checked once it has stopped growing, or what loads last is missed.
+            var before = -1; var steady = 0
+            repeat(60) {
+                if (steady < 3) {
+                    val now = onAllNodes(androidx.compose.ui.test.hasClickAction()).fetchSemanticsNodes().size
+                    if (now == before) steady++ else { steady = 0; before = now }
+                    Thread.sleep(40); mainClock.advanceTimeBy(50); waitForIdle()
+                }
+            }
             val pressable = onAllNodes(androidx.compose.ui.test.hasClickAction()).fetchSemanticsNodes()
             // Every screen has at least its back button or the tabs: none means the screen was not shown.
             assertTrue(pressable.isNotEmpty(),"$route showed ${pressable.size} pressable elements")

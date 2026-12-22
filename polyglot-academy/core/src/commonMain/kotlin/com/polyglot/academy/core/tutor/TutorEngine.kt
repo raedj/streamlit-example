@@ -193,6 +193,34 @@ object TutorResponseParser {
             track = CoachProtocol.parseTrack(s("track")))
     }
 
+    private val replyStart = Regex("\"reply\"\\s*:\\s*\"")
+
+    /**
+     * The part of the reply that can already be shown from an answer still being written (ARC-14), or null when there
+     * is none yet. Only the reply itself is shown: corrections and translations wait for the whole answer.
+     */
+    fun partialReply(raw: String): String? {
+        val brace = raw.indexOf('{')
+        // Prose instead of the JSON that was asked for is shown as it is, as [parse] does with the whole answer.
+        if (brace < 0) return raw.trim().removePrefix("```json").removePrefix("```").trim().takeIf { it.isNotEmpty() }
+        val start = replyStart.find(raw, brace)?.range?.last?.plus(1) ?: return null
+        val out = StringBuilder()
+        var i = start
+        while (i < raw.length) {
+            val c = raw[i]
+            if (c == '"') break
+            if (c != '\\') { out.append(c); i++; continue }
+            val e = raw.getOrNull(i + 1) ?: break // the rest of the escape has not arrived
+            if (e == 'u') {
+                val code = raw.takeIf { i + 6 <= it.length }?.substring(i + 2, i + 6)?.toIntOrNull(16) ?: break
+                out.append(code.toChar()); i += 6
+            } else { out.append(when (e) { 'n' -> '\n'; 't' -> '\t'; 'r', 'b', 'f' -> ' '; else -> e }); i += 2 }
+        }
+        // Half of an emoji or rare character is left out until its other half arrives.
+        if (out.isNotEmpty() && out.last().isHighSurrogate()) out.deleteAt(out.lastIndex)
+        return out.toString().trimStart().takeIf { it.isNotEmpty() }
+    }
+
     /**
      * Reads an answer to [TutorPromptBuilder.compactPrompt]: an optional "Correction:" line, which becomes
      * a correction of [learnerText] (without an explanation), and the reply. A model that answered in JSON

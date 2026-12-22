@@ -26,6 +26,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.polyglot.academy.core.content.Curriculum
 import com.polyglot.academy.core.media.ExtractionSupport
@@ -377,7 +379,8 @@ fun MaterialScreen(materialId: String) {
                     val known = cand.knownId?.let { Curriculum.of(material.language).vocabularyById[it] }
                     PolyCard {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(checked = cand.term in chosen, onCheckedChange = { on -> if (on) chosen[cand.term] = known?.let { s.gloss(it.meaning) } ?: "" else chosen.remove(cand.term) })
+                            Checkbox(checked = cand.term in chosen, onCheckedChange = { on -> if (on) chosen[cand.term] = known?.let { s.gloss(it.meaning) } ?: "" else chosen.remove(cand.term) },
+                                modifier = Modifier.semantics { contentDescription = cand.term })
                             Column(Modifier.weight(1f)) {
                                 LearningText(cand.term, material.language, style = MaterialTheme.typography.titleMedium)
                                 Text(listOfNotNull(s.f(K.MATERIAL_CANDIDATE_INFO, cand.frequency), known?.let { s[K.MATERIAL_IN_COURSE] + ": " + s.gloss(it.meaning) }).joinToString(" · "),

@@ -65,6 +65,31 @@ class RealNetworkEngineTest {
         assertTrue(type.orEmpty().startsWith("application/json"), type)
     }
 
+    /** ARC-14: the first words are shown while the server is still writing the rest, and a silent server is given up on. */
+    @Test fun aStreamedAnswerArrivesPieceByPiece() {
+        val seen = java.util.concurrent.CountDownLatch(1); var early = false
+        server.createContext("/v1/chat/completions") { x ->
+            x.requestBody.readBytes(); x.responseHeaders.add("Content-Type", "text/event-stream; charset=utf-8"); x.sendResponseHeaders(200, 0)
+            fun event(s: String) { x.responseBody.write("data: $s\n\n".toByteArray()); x.responseBody.flush() }
+            event("""{"choices":[{"delta":{"content":"مر"}}]}""")
+            early = seen.await(5, java.util.concurrent.TimeUnit.SECONDS) // the rest is written only after the app has shown the start
+            event("""{"choices":[{"delta":{"content":"حبا"},"finish_reason":"stop"}]}"""); event("[DONE]"); x.close()
+        }
+        server.createContext("/quiet/chat/completions") { x ->
+            x.responseHeaders.add("Content-Type", "text/event-stream"); x.sendResponseHeaders(200, 0)
+            runCatching { x.responseBody.write(": waiting\n\n".toByteArray()); x.responseBody.flush(); Thread.sleep(3_000) }; x.close()
+        }
+        val parts = java.util.Collections.synchronizedList(mutableListOf<String>())
+        fun ask(url: String, timeout: Long) = runBlocking {
+            OpenAiCompatibleProvider(ProviderCatalog.LOCAL_SERVER, client, CredentialSource { null }, ConfigSource { ProviderConfig(it, enabled = true, baseUrl = url, model = "m") }, { 0L })
+                .complete(ChatRequest("s", listOf(ChatMessage(ChatRole.USER, "hi")), emptySet(), timeoutMillis = timeout, onPartial = { parts += it; seen.countDown() }))
+        }
+        assertEquals("مرحبا", ask("$base/v1", 10_000).text)
+        assertTrue(early, "the first piece was not delivered before the answer ended")
+        assertEquals(listOf("مر", "مرحبا"), parts.toList())
+        assertFailsWith<AiError.Timeout> { ask("$base/quiet", 500) }
+    }
+
     /** The provider screen chooses its explanation from the name of the failure (Settings.explain). */
     @Test fun failuresKeepTheNamesTheHelpTextsLookFor() {
         fun detail(d: ProviderDescriptor, url: String, timeout: Long = 10_000) = assertFailsWith<AiError.Network> { chat(d, url, timeout) }.detail
