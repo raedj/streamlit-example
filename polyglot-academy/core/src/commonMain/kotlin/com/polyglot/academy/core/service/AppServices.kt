@@ -93,7 +93,7 @@ class AppServices(
     val plans = PlanService(store, store, store, reviews, clock)
     val assessments = AssessmentService(store, store, achievements, clock, ids)
     val providers = ProviderService(
-        store, platform.secrets, store, platform::network,
+        store, platform.secrets, store, store, platform::network,
         providerFactory ?: { creds, cfg ->
             createHttpProviders(httpClient, creds, { id -> cfg(id) }, clock::nowMillis) +
                 listOfNotNull(platform.localLlm?.let { com.polyglot.academy.core.ai.OnDeviceProvider(it) { id -> cfg(id) } })
@@ -116,7 +116,7 @@ class AppServices(
     val gamification = GamificationService(store, store, store, clock)
     val stories = StoryService(store, store, store, reviews, providers, clock, ids)
     val contentReports = ContentReportService(store, clock, ids)
-    val usage = UsageLogService(store, clock)
+    val usage = UsageLogService(store, store, clock)
     val lessonFeedback = LessonFeedbackService(store, clock)
     val realtime = RealtimeService(store, store, platform.secrets, platform::network, { platform.audioCapture }, { platform.audioOutput },
         realtimeTransport ?: com.polyglot.academy.core.realtime.KtorRealtimeTransport(httpClient), providers, coach, clock, ids)

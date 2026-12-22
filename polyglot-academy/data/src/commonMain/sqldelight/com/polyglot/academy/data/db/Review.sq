@@ -27,6 +27,7 @@ CREATE TABLE review_log (
     response_ms INTEGER
 );
 CREATE INDEX review_log_item ON review_log(item_id);
+CREATE INDEX review_log_lang_time ON review_log(language, reviewed_at);
 
 upsertState:
 INSERT OR REPLACE INTO review_state VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);

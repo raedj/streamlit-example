@@ -148,16 +148,12 @@ data class AppSettings(
     val reviewAlgorithm: com.polyglot.academy.core.srs.ReviewAlgorithm = com.polyglot.academy.core.srs.ReviewAlgorithm.SM2,
     val aiRoutePreferences: Map<com.polyglot.academy.core.ai.AiCapability, com.polyglot.academy.core.ai.RoutePreference> = emptyMap(),
     val writingPractice: WritingPracticeState = WritingPracticeState(),
-    /** Errors the learner reported in built-in content, kept on the device until exported or deleted. */
-    val contentReports: List<ContentReport> = emptyList(),
     /** Where Arabic or Urdu letter writing was left, per language. */
     val letterPositions: Map<LanguageCode, Int> = emptyMap(),
     /** Opt-in screen counts for a trial with testers; off and empty by default (UsageLogService). */
     val usageLog: UsageLog = UsageLog(),
     /** Daily use of cloud AI and the learner's optional limits (ADVISORY_BOARD REC-016). */
     val cloudBudget: com.polyglot.academy.core.ai.CloudBudget = com.polyglot.academy.core.ai.CloudBudget(),
-    /** Optional ratings after lessons, kept on the device until exported or deleted (ADVISORY_BOARD REC-023). */
-    val lessonFeedback: List<LessonFeedback> = emptyList(),
 )
 
 @Serializable
@@ -175,12 +171,11 @@ data class LessonFeedback(
     val createdAtMillis: Long,
 )
 
-/** Per day, how often each screen was opened ("screen:Review" -> 3). No text, no content, no ids. */
+/** Whether screen counts are kept, and since when; the counts themselves are in ActivityRepository.usageDays (ARC-02). */
 @Serializable
 data class UsageLog(
     val enabled: Boolean = false,
     val startedAtMillis: Long? = null,
-    val days: Map<String, Map<String, Int>> = emptyMap(),
 )
 
 enum class ContentIssue { TRANSLATION, EXAMPLE, PRONUNCIATION, AMBIGUOUS_ANSWER, LEVEL, OTHER }

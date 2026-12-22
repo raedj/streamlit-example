@@ -189,7 +189,7 @@ class SqlStoreTest {
         val row = db.libraryQueries.allBookmarks().executeAsList().single()
         assertEquals("en_l_cafe", row.reference_id)
         assertNull(row.label)
-        assertEquals(4L, PolyglotDatabase.Schema.version)
+        assertEquals(5L, PolyglotDatabase.Schema.version)
         driver.close()
         tmp.delete()
     }

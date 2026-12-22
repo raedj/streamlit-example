@@ -87,7 +87,7 @@ class SyncService(
         val password = secrets.get(PASSWORD); val passphrase = secrets.get(PASSPHRASE)
         if (s.serverUrl.isBlank() || password.isNullOrEmpty() || passphrase.isNullOrEmpty()) throw SyncError.NotConfigured
         val remote = remoteFactory(s.serverUrl, s.username, password)
-        val local = store.exportJson(s.includeConversations, s.includeNotes)
+        val local = store.exportJson(s.includeConversations, s.includeNotes, includeActivity = false)
         val localFp = SyncEnvelope.fingerprint(local)
         val file = remote.read() ?: return upload(remote, local, localFp, null, exists = false)
         val remoteJson = SyncEnvelope.open(file.bytes, passphrase)
@@ -121,7 +121,7 @@ class SyncService(
         store.updateSettings { deviceSettings }
         store.setPreferred(preferred)
         val s = settings()
-        remember(SyncEnvelope.fingerprint(store.exportJson(s.includeConversations, s.includeNotes)), remoteFp)
+        remember(SyncEnvelope.fingerprint(store.exportJson(s.includeConversations, s.includeNotes, includeActivity = false)), remoteFp)
         return SyncOutcome.DOWNLOADED
     }
 

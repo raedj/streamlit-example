@@ -788,7 +788,7 @@ private fun DataPage() {
         }
     }, Modifier.fillMaxWidth())
     // Reports of content errors stay here until the learner exports them for the reviewers.
-    val reports = app.settings.contentReports
+    val reports by app.services.contentReports.reports.collectAsState(emptyList())
     SectionHeader(s[K.SET_REPORTS])
     Text(if (reports.isEmpty()) s[K.SET_REPORTS_NONE] else s.plural(K.SET_REPORTS_COUNT, reports.size), style = MaterialTheme.typography.bodySmall, color = PolyglotTheme.colors.textSecondary)
     reports.take(5).forEach { r ->
@@ -802,7 +802,8 @@ private fun DataPage() {
     }
     // For a trial: the app has no server or analytics, so testers can keep and send screen counts themselves.
     val usage = app.settings.usageLog
-    val ratings = app.settings.lessonFeedback.size
+    val usageDays by app.services.usage.days.collectAsState(emptyMap())
+    val ratings = app.services.lessonFeedback.entries.collectAsState(emptyList()).value.size
     SectionHeader(s[K.USAGE_TITLE])
     Text(s[K.USAGE_SUB], style = MaterialTheme.typography.bodySmall, color = PolyglotTheme.colors.textSecondary)
     PolyCard(contentPadding = 0.dp) { SwitchRow(s[K.USAGE_SWITCH], usage.enabled, { on -> scope.launch { app.services.usage.setEnabled(on) } }) }
@@ -814,7 +815,7 @@ private fun DataPage() {
     if (usage.enabled || ratings > 0) {
         if (usage.enabled) {
             val since = usage.startedAtMillis?.let { it.toLocalDate().toString() }.orEmpty()
-            Text(s.plural(K.USAGE_STATUS, usage.days.size, since), style = MaterialTheme.typography.bodySmall, color = PolyglotTheme.colors.textSecondary)
+            Text(s.plural(K.USAGE_STATUS, usageDays.size, since), style = MaterialTheme.typography.bodySmall, color = PolyglotTheme.colors.textSecondary)
         }
         SecondaryButton(s[K.USAGE_EXPORT], {
             scope.launch {
@@ -967,8 +968,9 @@ private fun CloudUsage() {
     val c = PolyglotTheme.colors
     val scope = rememberCoroutineScope()
     val budget = app.settings.cloudBudget
+    val days by app.services.providers.budgetDays.collectAsState(emptyMap())
     val today = app.services.clock.nowMillis().toLocalDate().toString()
-    val st = com.polyglot.academy.core.ai.CloudBudgets.status(budget, today)
+    val st = com.polyglot.academy.core.ai.CloudBudgets.status(budget, days[today] ?: com.polyglot.academy.core.ai.CloudDay())
     fun minutes(seconds: Long) = ((seconds + 59) / 60).toString()
     fun grouped(n: Long) = n.toString().reversed().chunked(3).joinToString(",").reversed()
     SectionHeader(s[K.BUDGET_TITLE])
@@ -990,7 +992,7 @@ private fun CloudUsage() {
         ChipGroup(listOf<Int?>(null, 5, 10, 20, 30, 60), setOf(budget.dailyVoiceMinutes), { it?.toString() ?: s[K.BUDGET_NONE] },
             { v -> scope.launch { app.services.providers.setLimits(budget.dailyTokenLimit, v) } })
         Text(s[K.BUDGET_NOTE], style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
-        val recent = budget.days.toList().sortedByDescending { it.first }.filter { it.first != today }.take(6)
+        val recent = days.toList().sortedByDescending { it.first }.filter { it.first != today }.take(6)
         if (recent.isNotEmpty()) {
             Text(s[K.BUDGET_RECENT], style = MaterialTheme.typography.titleSmall)
             recent.forEach { (day, d) ->

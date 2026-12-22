@@ -3,7 +3,9 @@ package com.polyglot.academy.core.service
 import com.polyglot.academy.core.model.LanguageCode
 import com.polyglot.academy.core.model.LessonDifficulty
 import com.polyglot.academy.core.model.LessonFeedback
-import com.polyglot.academy.core.repo.ProfileRepository
+import com.polyglot.academy.core.repo.ActivityRepository
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import com.polyglot.academy.core.util.TimeSource
 
 /**
@@ -11,28 +13,29 @@ import com.polyglot.academy.core.util.TimeSource
  * Kept on the device with the settings; it goes into the tester's export file only when they export it.
  * Nothing is sent anywhere.
  */
-class LessonFeedbackService(private val settings: ProfileRepository, private val clock: TimeSource) {
-    suspend fun all(): List<LessonFeedback> = settings.currentSettings().lessonFeedback
+class LessonFeedbackService(private val activity: ActivityRepository, private val clock: TimeSource) {
+    /** Oldest first. */
+    val entries: Flow<List<LessonFeedback>> get() = activity.lessonFeedback
+
+    suspend fun all(): List<LessonFeedback> = activity.lessonFeedback.first()
 
     /** Records a rating; a second tap on the same lesson's summary changes it instead of adding another. */
-    suspend fun rate(lessonId: String, language: LanguageCode, difficulty: LessonDifficulty, score: Double) = settings.updateSettings { s ->
+    suspend fun rate(lessonId: String, language: LanguageCode, difficulty: LessonDifficulty, score: Double) {
         val now = clock.nowMillis()
-        val list = s.lessonFeedback
-        val last = list.lastOrNull()
-        val updated = if (last != null && last.lessonId == lessonId && now - last.createdAtMillis < SAME_VISIT_MS) list.dropLast(1) + last.copy(difficulty = difficulty)
-        else list + LessonFeedback(lessonId, language, difficulty, score.coerceIn(0.0, 1.0), createdAtMillis = now)
-        s.copy(lessonFeedback = updated.takeLast(MAX_ENTRIES))
+        val last = activity.latestLessonFeedback()
+        val entry = if (last != null && last.lessonId == lessonId && now - last.createdAtMillis < SAME_VISIT_MS) last.copy(difficulty = difficulty)
+        else LessonFeedback(lessonId, language, difficulty, score.coerceIn(0.0, 1.0), createdAtMillis = now)
+        activity.saveLessonFeedback(entry, MAX_ENTRIES)
     }
 
     /** Adds the learner's note to their latest rating of [lessonId]; nothing happens without a rating. */
-    suspend fun note(lessonId: String, text: String) = settings.updateSettings { s ->
-        val i = s.lessonFeedback.indexOfLast { it.lessonId == lessonId }
-        if (i < 0) return@updateSettings s
+    suspend fun note(lessonId: String, text: String) {
+        val latest = activity.latestLessonFeedback(lessonId) ?: return
         val clean = text.replace(Regex("[\\r\\n\\t]+"), " ").trim().take(MAX_NOTE)
-        s.copy(lessonFeedback = s.lessonFeedback.toMutableList().also { it[i] = it[i].copy(note = clean) })
+        activity.saveLessonFeedback(latest.copy(note = clean), MAX_ENTRIES)
     }
 
-    suspend fun clear() = settings.updateSettings { it.copy(lessonFeedback = emptyList()) }
+    suspend fun clear() = activity.clearLessonFeedback()
 
     companion object {
         const val MAX_ENTRIES = 500

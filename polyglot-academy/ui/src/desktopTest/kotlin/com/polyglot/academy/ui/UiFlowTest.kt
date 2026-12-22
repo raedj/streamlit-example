@@ -550,8 +550,9 @@ class UiFlowTest {
         val today = TEST_NOW.toLocalDate().toString()
         runBlocking {
             app.store.updateSettings { st ->
-                st.copy(cloudBudget = com.polyglot.academy.core.ai.CloudBudget(dailyTokenLimit = 20_000, days = mapOf(today to com.polyglot.academy.core.ai.CloudDay(tokens = 17_000, requests = 12))))
+                st.copy(cloudBudget = com.polyglot.academy.core.ai.CloudBudget(dailyTokenLimit = 20_000))
             }
+            app.store.updateCloudDay(today, 31) { com.polyglot.academy.core.ai.CloudDay(tokens = 17_000, requests = 12) }
         }
         setContent { AppUnderTest(app, listOf(Route.TabRoot(Tab.ME), Route.SettingsPage(com.polyglot.academy.ui.navigation.SettingsSection.PROVIDERS))) }
         waitForText("Today: 17,000 tokens in 12 requests", substring = true, timeout = 30_000)

@@ -1,0 +1,104 @@
+-- Records that grow with use (ARC-02): content reports, ratings after lessons, screen counts and daily cloud use.
+CREATE TABLE content_report (
+    id TEXT NOT NULL PRIMARY KEY,
+    language TEXT NOT NULL,
+    item_id TEXT NOT NULL,
+    item_text TEXT NOT NULL,
+    issue TEXT NOT NULL,
+    note TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+);
+CREATE INDEX content_report_time ON content_report(created_at);
+
+CREATE TABLE lesson_feedback (
+    lesson_id TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    language TEXT NOT NULL,
+    difficulty TEXT NOT NULL,
+    score REAL NOT NULL,
+    note TEXT NOT NULL,
+    PRIMARY KEY (lesson_id, created_at)
+);
+CREATE INDEX lesson_feedback_time ON lesson_feedback(created_at);
+
+CREATE TABLE usage_count (
+    day TEXT NOT NULL,
+    event TEXT NOT NULL,
+    count INTEGER NOT NULL,
+    PRIMARY KEY (day, event)
+);
+
+CREATE TABLE cloud_day (
+    day TEXT NOT NULL PRIMARY KEY,
+    tokens INTEGER NOT NULL,
+    estimated_tokens INTEGER NOT NULL,
+    requests INTEGER NOT NULL,
+    voice_seconds INTEGER NOT NULL
+);
+
+-- Content reports, newest first.
+reports:
+SELECT * FROM content_report ORDER BY created_at DESC, id DESC;
+
+insertReport:
+INSERT OR REPLACE INTO content_report VALUES (?, ?, ?, ?, ?, ?, ?);
+
+deleteReport:
+DELETE FROM content_report WHERE id = ?;
+
+keepNewestReports:
+DELETE FROM content_report WHERE id NOT IN (SELECT id FROM content_report ORDER BY created_at DESC, id DESC LIMIT ?);
+
+deleteAllReports:
+DELETE FROM content_report;
+
+-- Ratings after lessons, oldest first.
+feedback:
+SELECT * FROM lesson_feedback ORDER BY created_at, lesson_id;
+
+latestFeedback:
+SELECT * FROM lesson_feedback ORDER BY created_at DESC, lesson_id DESC LIMIT 1;
+
+latestFeedbackFor:
+SELECT * FROM lesson_feedback WHERE lesson_id = ? ORDER BY created_at DESC LIMIT 1;
+
+upsertFeedback:
+INSERT OR REPLACE INTO lesson_feedback VALUES (?, ?, ?, ?, ?, ?);
+
+keepNewestFeedback:
+DELETE FROM lesson_feedback WHERE rowid NOT IN (SELECT rowid FROM lesson_feedback ORDER BY created_at DESC, lesson_id DESC LIMIT ?);
+
+deleteAllFeedback:
+DELETE FROM lesson_feedback;
+
+-- Screen counts per day.
+usage:
+SELECT * FROM usage_count ORDER BY day, event;
+
+usageCount:
+SELECT count FROM usage_count WHERE day = ? AND event = ?;
+
+putUsage:
+INSERT OR REPLACE INTO usage_count VALUES (?, ?, ?);
+
+keepNewestUsageDays:
+DELETE FROM usage_count WHERE day NOT IN (SELECT DISTINCT day FROM usage_count ORDER BY day DESC LIMIT ?);
+
+deleteAllUsage:
+DELETE FROM usage_count;
+
+-- Cloud AI use per day.
+cloudDays:
+SELECT * FROM cloud_day ORDER BY day;
+
+cloudDay:
+SELECT * FROM cloud_day WHERE day = ?;
+
+putCloudDay:
+INSERT OR REPLACE INTO cloud_day VALUES (?, ?, ?, ?, ?);
+
+keepNewestCloudDays:
+DELETE FROM cloud_day WHERE day NOT IN (SELECT day FROM cloud_day ORDER BY day DESC LIMIT ?);
+
+deleteAllCloudDays:
+DELETE FROM cloud_day;

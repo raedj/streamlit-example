@@ -58,7 +58,7 @@ class RestoreTest {
         val json = a.exportJson(includeConversations = true, includeNotes = true)
         val b = store()
         val report = b.importJson(json)
-        assertEquals(2, report.formatVersion)
+        assertEquals(EXPORT_VERSION, report.formatVersion)
         assertEquals(0, report.skipped)
         val es = LanguageCode.SPANISH
         assertEquals("Huda", b.currentProfile().displayName)

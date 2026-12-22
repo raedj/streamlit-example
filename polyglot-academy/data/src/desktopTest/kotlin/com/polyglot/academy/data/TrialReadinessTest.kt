@@ -18,6 +18,7 @@ import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.coroutines.flow.first
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -36,22 +37,22 @@ class TrialReadinessTest {
 
     @Test fun theUsageLogIsOffUntilTurnedOnAndTurningItOffDeletesIt() = runBlocking<Unit> {
         app.usage.record("screen:Review")
-        assertTrue(app.usage.current().days.isEmpty(), "nothing is counted while the log is off")
+        assertTrue(app.usage.days.first().isEmpty(), "nothing is counted while the log is off")
 
         app.usage.setEnabled(true)
         repeat(2) { app.usage.record("screen:Review") }
         app.usage.record("screen:HOME")
         clock.current += day
         app.usage.record("screen:Review")
-        // Kept with the settings, so it survives a restart.
-        val saved = store.currentSettings().usageLog
-        assertEquals(2, saved.days.size)
-        assertEquals(2, saved.days.values.first()["screen:Review"])
-        assertEquals(1, saved.days.values.first()["screen:HOME"])
+        // Kept in the database, so it survives a restart.
+        val saved = store.usageDays.first()
+        assertEquals(2, saved.size)
+        assertEquals(2, saved.values.first()["screen:Review"])
+        assertEquals(1, saved.values.first()["screen:HOME"])
 
         app.usage.setEnabled(false)
         assertFalse(store.currentSettings().usageLog.enabled)
-        assertTrue(store.currentSettings().usageLog.days.isEmpty())
+        assertTrue(store.usageDays.first().isEmpty())
     }
 
     @Test fun theExportHoldsCountsAndPlacementResultsAndNothingTheLearnerWrote() = runBlocking<Unit> {

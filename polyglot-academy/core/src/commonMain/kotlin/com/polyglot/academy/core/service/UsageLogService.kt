@@ -2,7 +2,10 @@ package com.polyglot.academy.core.service
 
 import com.polyglot.academy.core.model.AssessmentResult
 import com.polyglot.academy.core.model.UsageLog
+import com.polyglot.academy.core.repo.ActivityRepository
 import com.polyglot.academy.core.repo.ProfileRepository
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import com.polyglot.academy.core.util.TimeSource
 import com.polyglot.academy.core.util.toLocalDate
 import kotlinx.serialization.json.Json
@@ -18,11 +21,16 @@ import kotlinx.serialization.json.addJsonObject
  * device, is off by default, holds no text the learner wrote or read, and goes nowhere unless the
  * tester exports the file and sends it themselves. Turning it off deletes it.
  */
-class UsageLogService(private val settings: ProfileRepository, private val clock: TimeSource) {
+class UsageLogService(private val settings: ProfileRepository, private val activity: ActivityRepository, private val clock: TimeSource) {
     suspend fun current(): UsageLog = settings.currentSettings().usageLog
 
-    suspend fun setEnabled(on: Boolean) = settings.updateSettings {
-        it.copy(usageLog = if (on) UsageLog(enabled = true, startedAtMillis = clock.nowMillis()) else UsageLog())
+    /** Day to event to count, kept in its own table (ARC-02). */
+    val days: Flow<Map<String, Map<String, Int>>> get() = activity.usageDays
+
+    suspend fun setEnabled(on: Boolean) {
+        settings.updateSettings { it.copy(usageLog = if (on) UsageLog(enabled = true, startedAtMillis = clock.nowMillis()) else UsageLog()) }
+        // Turning the log off deletes what it counted.
+        if (!on) activity.clearUsage()
     }
 
     /** Counts one event ("screen:Review", "app_open") for today; nothing happens while the log is off. */
@@ -31,12 +39,7 @@ class UsageLogService(private val settings: ProfileRepository, private val clock
         // Only names like "screen:Review": anything else (a sentence, an id) is not stored at all.
         val name = event.takeIf { it.length <= MAX_EVENT && EVENT.matches(it) } ?: return
         val day = clock.nowMillis().toLocalDate().toString()
-        settings.updateSettings { s ->
-            if (!s.usageLog.enabled) return@updateSettings s
-            val today = s.usageLog.days[day].orEmpty()
-            val days = (s.usageLog.days + (day to (today + (name to (today[name] ?: 0) + 1)))).entries.sortedBy { it.key }.takeLast(MAX_DAYS)
-            s.copy(usageLog = s.usageLog.copy(days = days.associate { it.key to it.value }))
-        }
+        activity.countUsage(day, name, MAX_DAYS)
     }
 
     /**
@@ -44,15 +47,16 @@ class UsageLogService(private val settings: ProfileRepository, private val clock
      * which show whether the learner moved between the first and the last test. No names, no content.
      */
     suspend fun exportJson(assessments: List<AssessmentResult>): String {
-        val feedback = settings.currentSettings().lessonFeedback
+        val feedback = activity.lessonFeedback.first()
         val log = current()
+        val days = activity.usageDays.first()
         val json = buildJsonObject {
             put("format", "polyglot-usage-log/1")
             put("usage_log_enabled", log.enabled)
             put("exported_at_millis", clock.nowMillis())
             log.startedAtMillis?.let { put("started_at_millis", it) }
             putJsonObject("days") {
-                log.days.entries.sortedBy { it.key }.forEach { (day, counts) -> putJsonObject(day) { counts.entries.sortedBy { it.key }.forEach { (k, v) -> put(k, v) } } }
+                days.entries.sortedBy { it.key }.forEach { (day, counts) -> putJsonObject(day) { counts.entries.sortedBy { it.key }.forEach { (k, v) -> put(k, v) } } }
             }
             // Ratings after lessons (REC-023): the only learner-written text here is the note they typed for this purpose.
             putJsonArray("lesson_feedback") {

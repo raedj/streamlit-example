@@ -136,10 +136,44 @@ data class RestoreReport(val formatVersion: Int, val counts: Map<String, Int>, v
 
 class RestoreException(message: String) : Exception(message)
 
+/**
+ * Records that grow with use (ARC-02), each kept in its own table so that adding one does not rewrite the
+ * settings document: content reports, ratings after lessons, screen counts and daily cloud AI use.
+ */
+interface ActivityRepository {
+    /** Newest first. */
+    val contentReports: Flow<List<com.polyglot.academy.core.model.ContentReport>>
+    suspend fun addContentReport(report: com.polyglot.academy.core.model.ContentReport, keep: Int)
+    suspend fun deleteContentReport(id: String)
+    suspend fun clearContentReports()
+
+    /** Oldest first. */
+    val lessonFeedback: Flow<List<com.polyglot.academy.core.model.LessonFeedback>>
+    suspend fun latestLessonFeedback(lessonId: String? = null): com.polyglot.academy.core.model.LessonFeedback?
+    /** Adds [feedback], or replaces the rating of the same lesson made at the same moment, and keeps the newest [keep]. */
+    suspend fun saveLessonFeedback(feedback: com.polyglot.academy.core.model.LessonFeedback, keep: Int)
+    suspend fun clearLessonFeedback()
+
+    /** Day ("2026-12-22") to event to count. */
+    val usageDays: Flow<Map<String, Map<String, Int>>>
+    suspend fun countUsage(day: String, event: String, keepDays: Int)
+    suspend fun clearUsage()
+
+    /** Day to cloud AI use. */
+    val cloudDays: Flow<Map<String, com.polyglot.academy.core.ai.CloudDay>>
+    suspend fun cloudDay(day: String): com.polyglot.academy.core.ai.CloudDay
+    /** Changes one day's use in a single transaction and keeps the newest [keepDays] days. */
+    suspend fun updateCloudDay(day: String, keepDays: Int, change: (com.polyglot.academy.core.ai.CloudDay) -> com.polyglot.academy.core.ai.CloudDay)
+}
+
 interface DataLifecycle {
-    suspend fun exportJson(includeConversations: Boolean, includeNotes: Boolean): String
     /**
-     * Replaces all local learning data with the content of an export (format v1 or v2). Runs in a
+     * The learner's data as JSON (format v3). [includeActivity] adds the records of [ActivityRepository]; sync
+     * leaves them out, because they belong to this device, as the settings do.
+     */
+    suspend fun exportJson(includeConversations: Boolean, includeNotes: Boolean, includeActivity: Boolean = true): String
+    /**
+     * Replaces all local learning data with the content of an export (format v1, v2 or v3). Runs in a
      * single transaction: on any error nothing is changed. Cloud AI is switched off afterwards so
      * the learner re-confirms consent on this device. Never contains secrets.
      */
@@ -151,7 +185,7 @@ interface DataLifecycle {
 
 /** Every repository in one place; implemented by the data layer. */
 interface LearningStore : ProfileRepository, ProgressRepository, ReviewRepository, VocabularyRepository, ConversationRepository,
-    LibraryRepository, ProviderConfigRepository, PlanRepository, StoryRepository, DataLifecycle
+    LibraryRepository, ProviderConfigRepository, PlanRepository, StoryRepository, ActivityRepository, DataLifecycle
 
 /** Volatile secret store for tests and the desktop harness. Never use for real credentials on a device. */
 class InMemorySecretStore : SecretStore {

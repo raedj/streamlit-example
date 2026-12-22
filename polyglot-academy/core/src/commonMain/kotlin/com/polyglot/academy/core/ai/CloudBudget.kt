@@ -16,8 +16,6 @@ data class CloudBudget(
     /** Null = no limit. */
     val dailyTokenLimit: Long? = null,
     val dailyVoiceMinutes: Int? = null,
-    /** "2026-12-18" -> use; only the last [CloudBudgets.KEEP_DAYS] days are kept. */
-    val days: Map<String, CloudDay> = emptyMap(),
 )
 
 data class BudgetStatus(
@@ -42,8 +40,9 @@ object CloudBudgets {
     /** Rough tokens per character when a provider does not report usage. */
     private const val CHARS_PER_TOKEN = 4
 
-    fun status(budget: CloudBudget, dayKey: String) =
-        BudgetStatus(budget.days[dayKey] ?: CloudDay(), budget.dailyTokenLimit, budget.dailyVoiceMinutes?.let { it * 60L })
+    /** [day] is the day's use, kept per day in ActivityRepository.cloudDays (ARC-02); only [KEEP_DAYS] days are kept. */
+    fun status(budget: CloudBudget, day: CloudDay) =
+        BudgetStatus(day, budget.dailyTokenLimit, budget.dailyVoiceMinutes?.let { it * 60L })
 
     /** Tokens for one answered request: the provider's own count, or an estimate from the text length. */
     fun tokensOf(response: ChatResponse, request: ChatRequest): Pair<Long, Boolean> {
@@ -53,17 +52,9 @@ object CloudBudgets {
         return (chars / CHARS_PER_TOKEN + 1).toLong() to true
     }
 
-    fun addRequest(budget: CloudBudget, dayKey: String, tokens: Long, estimated: Boolean): CloudBudget = update(budget, dayKey) { d ->
-        if (estimated) d.copy(estimatedTokens = d.estimatedTokens + tokens, requests = d.requests + 1)
-        else d.copy(tokens = d.tokens + tokens, requests = d.requests + 1)
-    }
+    fun addRequest(day: CloudDay, tokens: Long, estimated: Boolean): CloudDay =
+        if (estimated) day.copy(estimatedTokens = day.estimatedTokens + tokens, requests = day.requests + 1)
+        else day.copy(tokens = day.tokens + tokens, requests = day.requests + 1)
 
-    fun addVoice(budget: CloudBudget, dayKey: String, seconds: Long): CloudBudget =
-        if (seconds <= 0) budget else update(budget, dayKey) { it.copy(voiceSeconds = it.voiceSeconds + seconds) }
-
-    private fun update(budget: CloudBudget, dayKey: String, f: (CloudDay) -> CloudDay): CloudBudget {
-        val days = budget.days + (dayKey to f(budget.days[dayKey] ?: CloudDay()))
-        // Day keys are ISO dates, so they sort in time order.
-        return budget.copy(days = days.toList().sortedBy { it.first }.takeLast(KEEP_DAYS).toMap())
-    }
+    fun addVoice(day: CloudDay, seconds: Long): CloudDay = if (seconds <= 0) day else day.copy(voiceSeconds = day.voiceSeconds + seconds)
 }

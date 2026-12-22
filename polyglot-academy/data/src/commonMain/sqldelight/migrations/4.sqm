@@ -1,0 +1,41 @@
+-- ARC-02: lists that grow with use leave the settings document, so recording one event no longer rewrites it.
+-- Their rows are moved from the settings JSON on the first start after this upgrade (SqlStore.moveLegacyLists).
+CREATE TABLE content_report (
+    id TEXT NOT NULL PRIMARY KEY,
+    language TEXT NOT NULL,
+    item_id TEXT NOT NULL,
+    item_text TEXT NOT NULL,
+    issue TEXT NOT NULL,
+    note TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+);
+CREATE INDEX content_report_time ON content_report(created_at);
+
+CREATE TABLE lesson_feedback (
+    lesson_id TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    language TEXT NOT NULL,
+    difficulty TEXT NOT NULL,
+    score REAL NOT NULL,
+    note TEXT NOT NULL,
+    PRIMARY KEY (lesson_id, created_at)
+);
+CREATE INDEX lesson_feedback_time ON lesson_feedback(created_at);
+
+CREATE TABLE usage_count (
+    day TEXT NOT NULL,
+    event TEXT NOT NULL,
+    count INTEGER NOT NULL,
+    PRIMARY KEY (day, event)
+);
+
+CREATE TABLE cloud_day (
+    day TEXT NOT NULL PRIMARY KEY,
+    tokens INTEGER NOT NULL,
+    estimated_tokens INTEGER NOT NULL,
+    requests INTEGER NOT NULL,
+    voice_seconds INTEGER NOT NULL
+);
+
+-- ARC-09: reviews per language in time order (history, streaks, forecasts).
+CREATE INDEX review_log_lang_time ON review_log(language, reviewed_at);

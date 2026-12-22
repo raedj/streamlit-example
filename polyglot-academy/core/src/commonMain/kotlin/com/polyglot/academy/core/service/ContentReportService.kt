@@ -3,7 +3,9 @@ package com.polyglot.academy.core.service
 import com.polyglot.academy.core.model.ContentIssue
 import com.polyglot.academy.core.model.ContentReport
 import com.polyglot.academy.core.model.LanguageCode
-import com.polyglot.academy.core.repo.ProfileRepository
+import com.polyglot.academy.core.repo.ActivityRepository
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import com.polyglot.academy.core.util.IdGenerator
 import com.polyglot.academy.core.util.TimeSource
 
@@ -12,18 +14,21 @@ import com.polyglot.academy.core.util.TimeSource
  * They stay on the device; the learner can export them as a table for the content reviewers. Nothing
  * is sent anywhere by the app.
  */
-class ContentReportService(private val settings: ProfileRepository, private val clock: TimeSource, private val ids: IdGenerator) {
+class ContentReportService(private val activity: ActivityRepository, private val clock: TimeSource, private val ids: IdGenerator) {
+    /** Newest first. */
+    val reports: Flow<List<ContentReport>> get() = activity.contentReports
+
     suspend fun report(language: LanguageCode, itemId: String, itemText: String, issue: ContentIssue, note: String): ContentReport {
         val r = ContentReport(ids.newId("rep"), language, itemId, itemText.take(MAX_TEXT), issue, note.trim().take(MAX_NOTE), clock.nowMillis())
-        settings.updateSettings { it.copy(contentReports = (listOf(r) + it.contentReports).take(MAX_REPORTS)) }
+        activity.addContentReport(r, MAX_REPORTS)
         return r
     }
 
-    suspend fun all(): List<ContentReport> = settings.currentSettings().contentReports
+    suspend fun all(): List<ContentReport> = activity.contentReports.first()
 
-    suspend fun delete(id: String) = settings.updateSettings { s -> s.copy(contentReports = s.contentReports.filterNot { it.id == id }) }
+    suspend fun delete(id: String) = activity.deleteContentReport(id)
 
-    suspend fun clear() = settings.updateSettings { it.copy(contentReports = emptyList()) }
+    suspend fun clear() = activity.clearContentReports()
 
     /** Tab-separated table for reviewers: one report per line, tabs and line breaks in text replaced by spaces. */
     suspend fun exportTsv(): String = buildString {

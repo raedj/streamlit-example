@@ -53,6 +53,7 @@ import com.polyglot.academy.core.repo.VocabularyRepository
 import com.polyglot.academy.core.util.toLocalDate
 import com.polyglot.academy.data.db.PolyglotDatabase
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
@@ -73,7 +74,7 @@ private const val KEY_SETTINGS = "settings"
 private const val KEY_PREFERRED_PROVIDER = "preferred_provider"
 private const val KEY_STORIES = "stories"
 const val EXPORT_FORMAT = "polyglot-academy-export"
-const val EXPORT_VERSION = 2
+const val EXPORT_VERSION = 3
 private const val MAX_IMPORT_CHARS = 50_000_000
 
 // coerceInputValues: an enum value this version does not know (written by a newer build) falls back to that
@@ -102,12 +103,14 @@ class SqlStore(
     private val rq = db.reviewQueries
     private val lq = db.libraryQueries
     private val cq = db.conversationQueries
+    private val aq = db.activityQueries
 
     // ---------------- Profile & settings ----------------
     override val profile: Flow<LearnerProfile> =
         kv.getValue(KEY_PROFILE).asFlow().mapToOneOrNull(io).map { it?.let { s -> decodeOr(s, LearnerProfile()) } ?: LearnerProfile() }
     override val settings: Flow<AppSettings> =
-        kv.getValue(KEY_SETTINGS).asFlow().mapToOneOrNull(io).map { it?.let { s -> decodeOr(s, AppSettings()) } ?: AppSettings() }
+        kotlinx.coroutines.flow.flow { withContext(io) { moveLegacyLists() }; emitAll(kv.getValue(KEY_SETTINGS).asFlow().mapToOneOrNull(io)) }
+            .map { it?.let { s -> decodeOr(s, AppSettings()) } ?: AppSettings() }
 
     private inline fun <reified T> decodeOr(s: String, fallback: T): T = runCatching { storeJson.decodeFromString<T>(s) }.getOrDefault(fallback)
 
@@ -115,6 +118,7 @@ class SqlStore(
         kv.getValue(KEY_PROFILE).executeAsOneOrNull()?.let { decodeOr(it, LearnerProfile()) } ?: LearnerProfile()
     }
     override suspend fun currentSettings(): AppSettings = withContext(io) {
+        moveLegacyLists()
         kv.getValue(KEY_SETTINGS).executeAsOneOrNull()?.let { decodeOr(it, AppSettings()) } ?: AppSettings()
     }
     /**
@@ -136,6 +140,7 @@ class SqlStore(
         }
     }
     override suspend fun updateSettings(transform: (AppSettings) -> AppSettings) = withContext(io) {
+        moveLegacyLists()
         db.transaction {
             val cur = readForUpdate(KEY_SETTINGS, AppSettings())
             kv.putValue(KEY_SETTINGS, storeJson.encodeToString(AppSettings.serializer(), transform(cur)))
@@ -417,8 +422,99 @@ class SqlStore(
         db.transaction { kv.putValue(KEY_STORIES, storeJson.encodeToString(storyList, allStoriesSync().filter { it.id != id })) }
     }
 
+    // ---------------- Activity records (ARC-02) ----------------
+    @kotlin.concurrent.Volatile private var legacyMoved = false
+
+    /**
+     * Before version 4 of the database these records were lists inside the settings JSON, rewritten whole with
+     * every screen opened or AI request. On the first use after the upgrade they move into their own tables, and
+     * the settings are saved without them, in one transaction: a failure leaves both as they were.
+     */
+    private fun moveLegacyLists() {
+        if (legacyMoved) return
+        db.transaction {
+            val raw = kv.getValue(KEY_SETTINGS).executeAsOneOrNull()
+            val legacy = raw?.let { runCatching { storeJson.decodeFromString(LegacyLists.serializer(), it) }.getOrNull() }
+            if (legacy != null && !legacy.isEmpty()) {
+                insertLegacy(legacy)
+                val settings = runCatching { storeJson.decodeFromString(AppSettings.serializer(), raw) }.getOrNull()
+                if (settings != null) kv.putValue(KEY_SETTINGS, storeJson.encodeToString(AppSettings.serializer(), settings))
+            }
+        }
+        legacyMoved = true
+    }
+
+    private fun insertLegacy(l: LegacyLists) {
+        l.contentReports.forEach(::putReport)
+        l.lessonFeedback.forEach(::putFeedback)
+        l.usageLog.days.forEach { (day, counts) -> counts.forEach { (event, n) -> aq.putUsage(day, event, n.toLong()) } }
+        l.cloudBudget.days.forEach { (day, d) -> putCloud(day, d) }
+    }
+
+    private fun putReport(r: com.polyglot.academy.core.model.ContentReport) = with(r) {
+        aq.insertReport(id, language.name, itemId, itemText, issue.name, note, createdAtMillis)
+    }
+    private fun putFeedback(f: com.polyglot.academy.core.model.LessonFeedback) = with(f) {
+        aq.upsertFeedback(lessonId, createdAtMillis, language.name, difficulty.name, score, note)
+    }
+    private fun putCloud(day: String, d: com.polyglot.academy.core.ai.CloudDay) =
+        aq.putCloudDay(day, d.tokens, d.estimatedTokens, d.requests.toLong(), d.voiceSeconds)
+
+    private fun mapReport(r: com.polyglot.academy.data.db.Content_report) = com.polyglot.academy.core.model.ContentReport(
+        r.id, LanguageCode.valueOf(r.language), r.item_id, r.item_text, com.polyglot.academy.core.model.ContentIssue.valueOf(r.issue), r.note, r.created_at,
+    )
+    private fun mapFeedback(f: com.polyglot.academy.data.db.Lesson_feedback) = com.polyglot.academy.core.model.LessonFeedback(
+        f.lesson_id, LanguageCode.valueOf(f.language), com.polyglot.academy.core.model.LessonDifficulty.valueOf(f.difficulty), f.score, f.note, f.created_at,
+    )
+    private fun mapCloud(c: com.polyglot.academy.data.db.Cloud_day) =
+        com.polyglot.academy.core.ai.CloudDay(c.tokens, c.estimated_tokens, c.requests.toInt(), c.voice_seconds)
+
+    private fun usageMap(rows: List<com.polyglot.academy.data.db.Usage_count>): Map<String, Map<String, Int>> =
+        rows.groupBy { it.day }.mapValues { (_, l) -> l.associate { it.event to it.count.toInt() } }
+
+    private fun <T> afterMove(f: Flow<T>): Flow<T> = kotlinx.coroutines.flow.flow { withContext(io) { moveLegacyLists() }; emitAll(f) }
+    private suspend fun <T> activityIo(block: () -> T): T = withContext(io) { moveLegacyLists(); block() }
+
+    override val contentReports: Flow<List<com.polyglot.academy.core.model.ContentReport>> =
+        afterMove(aq.reports().asFlow().mapToList(io).map { l -> l.mapNotNull { runCatching { mapReport(it) }.getOrNull() } })
+    override suspend fun addContentReport(report: com.polyglot.academy.core.model.ContentReport, keep: Int) = activityIo {
+        db.transaction { putReport(report); aq.keepNewestReports(keep.toLong()) }
+    }
+    override suspend fun deleteContentReport(id: String) = activityIo { aq.deleteReport(id) }
+    override suspend fun clearContentReports() = activityIo { aq.deleteAllReports() }
+
+    override val lessonFeedback: Flow<List<com.polyglot.academy.core.model.LessonFeedback>> =
+        afterMove(aq.feedback().asFlow().mapToList(io).map { l -> l.mapNotNull { runCatching { mapFeedback(it) }.getOrNull() } })
+    override suspend fun latestLessonFeedback(lessonId: String?) = activityIo {
+        (if (lessonId == null) aq.latestFeedback().executeAsOneOrNull() else aq.latestFeedbackFor(lessonId).executeAsOneOrNull())?.let(::mapFeedback)
+    }
+    override suspend fun saveLessonFeedback(feedback: com.polyglot.academy.core.model.LessonFeedback, keep: Int) = activityIo {
+        db.transaction { putFeedback(feedback); aq.keepNewestFeedback(keep.toLong()) }
+    }
+    override suspend fun clearLessonFeedback() = activityIo { aq.deleteAllFeedback() }
+
+    override val usageDays: Flow<Map<String, Map<String, Int>>> = afterMove(aq.usage().asFlow().mapToList(io).map(::usageMap))
+    override suspend fun countUsage(day: String, event: String, keepDays: Int) = activityIo {
+        db.transaction {
+            aq.putUsage(day, event, (aq.usageCount(day, event).executeAsOneOrNull() ?: 0L) + 1)
+            aq.keepNewestUsageDays(keepDays.toLong())
+        }
+    }
+    override suspend fun clearUsage() = activityIo { aq.deleteAllUsage() }
+
+    override val cloudDays: Flow<Map<String, com.polyglot.academy.core.ai.CloudDay>> =
+        afterMove(aq.cloudDays().asFlow().mapToList(io).map { l -> l.associate { it.day to mapCloud(it) } })
+    override suspend fun cloudDay(day: String) = activityIo { aq.cloudDay(day).executeAsOneOrNull()?.let(::mapCloud) ?: com.polyglot.academy.core.ai.CloudDay() }
+    override suspend fun updateCloudDay(day: String, keepDays: Int, change: (com.polyglot.academy.core.ai.CloudDay) -> com.polyglot.academy.core.ai.CloudDay) = activityIo {
+        db.transaction {
+            putCloud(day, change(aq.cloudDay(day).executeAsOneOrNull()?.let(::mapCloud) ?: com.polyglot.academy.core.ai.CloudDay()))
+            aq.keepNewestCloudDays(keepDays.toLong())
+        }
+    }
+
     // ---------------- Lifecycle ----------------
-    override suspend fun exportJson(includeConversations: Boolean, includeNotes: Boolean): String = withContext(io) {
+    override suspend fun exportJson(includeConversations: Boolean, includeNotes: Boolean, includeActivity: Boolean): String = withContext(io) {
+        moveLegacyLists()
         fun <T> arr(items: List<T>, ser: kotlinx.serialization.KSerializer<T>) = JsonArray(items.map { storeJson.encodeToJsonElement(ser, it) })
         val obj: JsonObject = buildJsonObject {
             put("format", EXPORT_FORMAT)
@@ -449,6 +545,12 @@ class SqlStore(
                 put("conversations", arr(cq.allConversations().executeAsList().map(::mapConversation), Conversation.serializer()))
                 put("conversationTurns", arr(cq.allTurns().executeAsList().map(::mapTurn), ConversationTurn.serializer()))
             }
+            if (includeActivity) {
+                put("contentReports", arr(aq.reports().executeAsList().map(::mapReport), com.polyglot.academy.core.model.ContentReport.serializer()))
+                put("lessonFeedback", arr(aq.feedback().executeAsList().map(::mapFeedback), com.polyglot.academy.core.model.LessonFeedback.serializer()))
+                put("usageDays", storeJson.encodeToJsonElement(usageDaysSerializer, usageMap(aq.usage().executeAsList())))
+                put("cloudDays", storeJson.encodeToJsonElement(cloudDaysSerializer, aq.cloudDays().executeAsList().associate { it.day to mapCloud(it) }))
+            }
             if (includeNotes) {
                 put("notes", arr(lq.allNotes().executeAsList().map { Note(it.id, it.language?.let(LanguageCode::valueOf), it.title, it.body, it.created_at, it.updated_at) }, Note.serializer()))
             }
@@ -458,6 +560,7 @@ class SqlStore(
     }
 
     override suspend fun importJson(json: String): RestoreReport = withContext(io) {
+        moveLegacyLists()
         if (json.length > MAX_IMPORT_CHARS) throw RestoreException("file_too_large")
         val root = runCatching { storeJson.parseToJsonElement(json) as JsonObject }.getOrNull() ?: throw RestoreException("not_json")
         if ((root["format"] as? JsonPrimitive)?.content != EXPORT_FORMAT) throw RestoreException("not_an_export")
@@ -474,6 +577,14 @@ class SqlStore(
         }
         val profile = root["profile"]?.let { runCatching { storeJson.decodeFromJsonElement(LearnerProfile.serializer(), it) }.getOrNull() }
         val settings = root["settings"]?.let { runCatching { storeJson.decodeFromJsonElement(AppSettings.serializer(), it) }.getOrNull() }
+        // v3 keeps these records in their own sections; v1 and v2 had them inside the settings.
+        val hasActivity = listOf("contentReports", "lessonFeedback", "usageDays", "cloudDays").any { it in root }
+        val activity = if (hasActivity) LegacyLists(
+            contentReports = list("contentReports", com.polyglot.academy.core.model.ContentReport.serializer()),
+            lessonFeedback = list("lessonFeedback", com.polyglot.academy.core.model.LessonFeedback.serializer()),
+            usageLog = LegacyUsageLog(root["usageDays"]?.let { runCatching { storeJson.decodeFromJsonElement(usageDaysSerializer, it) }.getOrNull() }.orEmpty()),
+            cloudBudget = LegacyCloudBudget(root["cloudDays"]?.let { runCatching { storeJson.decodeFromJsonElement(cloudDaysSerializer, it) }.getOrNull() }.orEmpty()),
+        ) else root["settings"]?.let { runCatching { storeJson.decodeFromJsonElement(LegacyLists.serializer(), it) }.getOrNull() }
         val lessons = list("lessonProgress", LessonProgress.serializer())
         val reviews = list("reviewStates", ReviewState.serializer())
         val vocab = list("userVocabulary", VocabularyItem.serializer())
@@ -501,6 +612,11 @@ class SqlStore(
             pq.deleteAllProgress(); rq.deleteAllReviews(); lq.deleteExportedLibrary()
             if ("conversations" in root) cq.deleteAllConversations()
             if ("notes" in root) lq.deleteAllNotes()
+            // A file with these records replaces them; one without them (a sync copy) leaves this device's own.
+            if (activity != null && (hasActivity || !activity.isEmpty())) {
+                aq.deleteAllReports(); aq.deleteAllFeedback(); aq.deleteAllUsage(); aq.deleteAllCloudDays()
+                insertLegacy(activity)
+            }
             kv.deleteValue(KEY_PROFILE); kv.deleteValue(KEY_SETTINGS); kv.deleteValue(KEY_STORIES)
             profile?.let { kv.putValue(KEY_PROFILE, storeJson.encodeToString(LearnerProfile.serializer(), it)) }
             val restoredSettings = (settings ?: AppSettings()).let { it.copy(privacy = it.privacy.copy(cloudAiEnabled = false, consentVersionAccepted = 0)) }
@@ -552,6 +668,7 @@ class SqlStore(
             rq.deleteAllReviews()
             lq.deleteAllLibrary()
             cq.deleteAllConversations()
+            aq.deleteAllReports(); aq.deleteAllFeedback(); aq.deleteAllUsage(); aq.deleteAllCloudDays()
             kv.deleteAllValues()
         }
     }
@@ -559,3 +676,23 @@ class SqlStore(
     override suspend fun deleteConversations() = withContext(io) { cq.deleteAllConversations() }
     override suspend fun deleteImportedMaterials() = withContext(io) { lq.deleteAllMaterials() }
 }
+
+private val usageDaysSerializer = MapSerializer(String.serializer(), MapSerializer(String.serializer(), Int.serializer()))
+private val cloudDaysSerializer = MapSerializer(String.serializer(), com.polyglot.academy.core.ai.CloudDay.serializer())
+
+/** The lists that settings held before database version 4 and export v3 (ARC-02); read only to move them. */
+@kotlinx.serialization.Serializable
+internal data class LegacyLists(
+    val contentReports: List<com.polyglot.academy.core.model.ContentReport> = emptyList(),
+    val lessonFeedback: List<com.polyglot.academy.core.model.LessonFeedback> = emptyList(),
+    val usageLog: LegacyUsageLog = LegacyUsageLog(),
+    val cloudBudget: LegacyCloudBudget = LegacyCloudBudget(),
+) {
+    fun isEmpty() = contentReports.isEmpty() && lessonFeedback.isEmpty() && usageLog.days.isEmpty() && cloudBudget.days.isEmpty()
+}
+
+@kotlinx.serialization.Serializable
+internal data class LegacyUsageLog(val days: Map<String, Map<String, Int>> = emptyMap())
+
+@kotlinx.serialization.Serializable
+internal data class LegacyCloudBudget(val days: Map<String, com.polyglot.academy.core.ai.CloudDay> = emptyMap())

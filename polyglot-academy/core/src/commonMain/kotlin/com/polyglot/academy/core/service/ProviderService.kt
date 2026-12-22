@@ -34,6 +34,7 @@ class ProviderService(
     private val configs: ProviderConfigRepository,
     private val secrets: SecretStore,
     private val profiles: ProfileRepository,
+    private val activity: com.polyglot.academy.core.repo.ActivityRepository,
     private val network: () -> NetworkState,
     private val providerFactory: (CredentialSource, (ProviderId) -> ProviderConfig) -> List<AiProvider>,
     private val clock: TimeSource,
@@ -103,7 +104,7 @@ class ProviderService(
                 approxTokensUsed = c.approxTokensUsed + (outcome.response.inputTokens ?: 0) + (outcome.response.outputTokens ?: 0)))
             if (ProviderCatalog.of(outcome.response.providerId).location == ProviderLocation.CLOUD) {
                 val (tokens, estimated) = CloudBudgets.tokensOf(outcome.response, request)
-                profiles.updateSettings { it.copy(cloudBudget = CloudBudgets.addRequest(it.cloudBudget, today(), tokens, estimated)) }
+                activity.updateCloudDay(today(), CloudBudgets.KEEP_DAYS) { CloudBudgets.addRequest(it, tokens, estimated) }
             }
         }
         if (outcome is AiOutcome.Failure && budget.tokensReached && outcome.attempts.isEmpty() && outcome.error is com.polyglot.academy.core.ai.AiError.NoProviderAvailable)
@@ -114,11 +115,10 @@ class ProviderService(
     private fun today(): String = clock.nowMillis().toLocalDate().toString()
 
     /** Today's cloud use against the learner's limits. */
-    suspend fun budgetStatus(): BudgetStatus = CloudBudgets.status(profiles.currentSettings().cloudBudget, today())
+    suspend fun budgetStatus(): BudgetStatus = CloudBudgets.status(profiles.currentSettings().cloudBudget, activity.cloudDay(today()))
 
-    /** Recent days of cloud use, newest first. */
-    suspend fun budgetDays(): List<Pair<String, com.polyglot.academy.core.ai.CloudDay>> =
-        profiles.currentSettings().cloudBudget.days.toList().sortedByDescending { it.first }
+    /** Days of cloud use, kept in their own table (ARC-02). */
+    val budgetDays: kotlinx.coroutines.flow.Flow<Map<String, com.polyglot.academy.core.ai.CloudDay>> get() = activity.cloudDays
 
     /** Sets the daily limits; null removes a limit. */
     suspend fun setLimits(tokens: Long?, voiceMinutes: Int?) = profiles.updateSettings {
@@ -126,7 +126,7 @@ class ProviderService(
     }
 
     /** Adds the length of a live voice call to today's use. */
-    suspend fun recordVoice(seconds: Long) = profiles.updateSettings { it.copy(cloudBudget = CloudBudgets.addVoice(it.cloudBudget, today(), seconds)) }
+    suspend fun recordVoice(seconds: Long) { if (seconds > 0) activity.updateCloudDay(today(), CloudBudgets.KEEP_DAYS) { CloudBudgets.addVoice(it, seconds) } }
 
     /** Runs a real request; the provider is only marked VERIFIED when it actually answered. */
     suspend fun testConnection(id: ProviderId): ConnectionTestResult {
