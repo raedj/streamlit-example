@@ -1,0 +1,49 @@
+// Writes the exact libraries the project resolves, as Gradle lockfiles osv-scanner can read (ENG-23).
+// Usage (from the project root):
+//   gradlew -I tools/list-dependencies.init.gradle writeDependencyLists -Ppolyglot.android=true --no-configuration-cache
+// Output: build/osv/shipped/gradle.lockfile (what is inside the release APK),
+//         build/osv/other/gradle.lockfile (desktop, tests, compilers and Gradle plugins; not in the APK).
+// Each module resolves its own configurations (Gradle 9 does not allow another project to do it).
+gradle.rootProject { root ->
+    def parts = root.file('build/osv/parts')
+    def merge = root.tasks.register('writeDependencyLists') {
+        doLast {
+            def read = { suffix -> new TreeSet<String>((parts.listFiles() ?: [] as File[]).findAll { it.name.endsWith(suffix) }.collectMany { it.readLines() }) }
+            def shipped = read('.shipped'), other = read('.other')
+            if (shipped.isEmpty()) throw new GradleException('nothing resolved for the release APK; pass -Ppolyglot.android=true')
+            other.removeAll(shipped)
+            [shipped: shipped, other: other].each { name, list ->
+                def f = root.file("build/osv/$name/gradle.lockfile")
+                f.parentFile.mkdirs()
+                f.text = '# Written by tools/list-dependencies.init.gradle\n' + list.collect { "$it=all\n" }.join('')
+                println "$name: ${list.size()} libraries"
+            }
+            read('.failed').each { println "not resolved: $it" }
+        }
+    }
+    root.allprojects { p ->
+        def each = p.tasks.register('writeModuleDependencies') {
+            doLast {
+                def shipped = [], other = [], failed = []
+                def collect = { conf, target ->
+                    try {
+                        conf.incoming.resolutionResult.allComponents.each {
+                            if (it.id instanceof org.gradle.api.artifacts.component.ModuleComponentIdentifier)
+                                target << "${it.id.group}:${it.id.module}:${it.id.version}".toString()
+                        }
+                    } catch (Exception e) { failed << "${p.path} ${conf.name}: ${e.message?.readLines()?.first()}".toString() }
+                }
+                collect(p.buildscript.configurations.getByName('classpath'), other)
+                p.configurations.findAll { it.canBeResolved }.each { c ->
+                    collect(c, p.path == ':androidApp' && c.name == 'releaseRuntimeClasspath' ? shipped : other)
+                }
+                parts.mkdirs()
+                def id = p.path.replace(':', '_')
+                new File(parts, id + '.shipped').text = shipped.unique().join('\n')
+                new File(parts, id + '.other').text = other.unique().join('\n')
+                new File(parts, id + '.failed').text = failed.join('\n')
+            }
+        }
+        merge.configure { dependsOn(each) }
+    }
+}

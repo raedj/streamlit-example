@@ -8,6 +8,7 @@
 #   1. the full Gradle build with every test (desktop and Android debug APK),
 #   2. the size budget (tools/perf_budget.py),
 #   3. that no API key is committed (the same prefixes the local pre-commit scan looks for).
+#   4. that no library inside the release APK has a known vulnerability (osv-scanner, docs/DEPENDENCY_SCAN.md).
 name: build
 
 on:
@@ -36,6 +37,15 @@ jobs:
           fi
       - name: Build and test
         run: ./gradlew build -Ppolyglot.android=true :androidApp:assembleDebug --continue
+      - name: Known vulnerabilities in the shipped libraries
+        run: |
+          curl -sSfL -o /tmp/osv-scanner https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64
+          echo "fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8  /tmp/osv-scanner" | sha256sum -c -
+          chmod +x /tmp/osv-scanner
+          ./gradlew -I tools/list-dependencies.init.gradle writeDependencyLists -Ppolyglot.android=true --no-configuration-cache -q
+          /tmp/osv-scanner scan source --lockfile gradle.lockfile:build/osv/shipped/gradle.lockfile
+          # Build tools are reported, not enforced: most of them come with the Android Gradle plugin.
+          /tmp/osv-scanner scan source --lockfile gradle.lockfile:build/osv/other/gradle.lockfile || true
       - name: Size budget
         run: python3 tools/perf_budget.py .
       - name: Test reports
