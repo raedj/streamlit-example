@@ -51,9 +51,13 @@ class TutorStreamingTest {
             talk.start()
             val writing = withTimeout(5_000) { talk.state.first { it.partialReply != null } }
             assertEquals("Good even", writing.partialReply); assertEquals(0, writing.turns.size)
+            // While the tutor writes the opening it is not the learner's turn, and a message cannot cut in.
+            kotlin.test.assertTrue(writing.isBusy, "the screen says it is the learner's turn: ${writing.voice}")
+            talk.sendText("too early"); kotlinx.coroutines.delay(100); assertEquals(0, talk.state.value.turns.size)
             rest.complete(Unit)
             val done = withTimeout(5_000) { talk.state.first { it.turns.isNotEmpty() } }
             assertEquals("Good evening!", done.turns.single().text); assertNull(done.partialReply)
+            withTimeout(5_000) { talk.state.first { !it.isBusy } }
         } finally { scope.cancel() }
     }
 }

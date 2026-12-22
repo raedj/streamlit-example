@@ -62,8 +62,17 @@ Expect some first-compile issues in `androidApp` and `androidMain` (type-checked
 adb install -r androidApp/build/outputs/apk/debug/androidApp-debug.apk
 ```
 
+## The owner's own build
+```bash
+./gradlew -Ppolyglot.android=true -Ppolyglot.personal=true -Ppolyglot.abis=arm64-v8a :androidApp:assembleRelease
+```
+gives `androidApp/build/outputs/apk/release/androidApp-release.apk`: optimised by R8, for 64-bit phones only, and signed with
+the debug key, so it installs over the debug builds and they over it, with the data kept. Keep
+`androidApp/build/outputs/mapping/release/mapping.txt` of each such APK: without it a crash report from it cannot be read.
+It has no StrictMode and no frame log (`PolyglotFrames`); measure those with a debug build.
+
 ## Keep the debug key
-The app is for the owner's own use (decided 2026-12-22), so the installed APKs are debug builds, all signed by
+The app is for the owner's own use (decided 2026-12-22), so the installed APKs are all signed by
 `~/.android/debug.keystore` on the build computer. Android installs a new version over the old one only when both have the
 same signature. Keep a second copy of that file on another disk; on a new computer, put it back in the same place before the
 first build. If it is lost: export the data in the app, uninstall it, install the new build and restore the export.

@@ -195,7 +195,13 @@ class ConversationController(
     }
 
     /** For a mission the AI opens in character; the start signal itself is not stored as a turn. */
-    private suspend fun aiSelfOpening(): TutorReply? = aiReply(listOf(com.polyglot.academy.core.ai.ChatMessage(com.polyglot.academy.core.ai.ChatRole.USER, TutorPromptBuilder.START_SIGNAL)))
+    private suspend fun aiSelfOpening(): TutorReply? {
+        // The tutor is writing: until it has finished it is not the learner's turn, as with every later reply.
+        dispatch(VoiceEvent.SubmitTyped)
+        return try {
+            aiReply(listOf(com.polyglot.academy.core.ai.ChatMessage(com.polyglot.academy.core.ai.ChatRole.USER, TutorPromptBuilder.START_SIGNAL)))
+        } finally { dispatch(VoiceEvent.ReplyReady) }
+    }
 
     private suspend fun chooseEngine(): TutorEngineMode = when (val d = providers.route(AiCapability.CHAT, setOf(DataCategory.CONVERSATION_TEXT))) {
         is RouteDecision.Route -> {

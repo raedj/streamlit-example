@@ -43,7 +43,9 @@ android {
     }
     buildTypes {
         release {
-            signingConfig = releaseKey
+            // -Ppolyglot.personal=true: the owner's own optimised build, signed like the debug builds so that it installs
+            // over them and keeps the data (docs/BUILD_AND_RELEASE.md).
+            signingConfig = releaseKey ?: signingConfigs.getByName("debug").takeIf { providers.gradleProperty("polyglot.personal").orNull == "true" }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
