@@ -1,0 +1,56 @@
+# Continuous integration for Polyglot Academy (ARC-13). NOT ACTIVE.
+#
+# GitHub runs workflows only from .github/workflows/ at the repository root. This file is kept here, outside
+# that folder, until the owner decides where the project lives (the current remote is a Streamlit template).
+# To turn it on, copy it to <repo root>/.github/workflows/build.yml in the project's own repository.
+#
+# What it checks on every push and pull request:
+#   1. the full Gradle build with every test (desktop and Android debug APK),
+#   2. the size budget (tools/perf_budget.py),
+#   3. that no API key is committed (the same prefixes the local pre-commit scan looks for).
+#   4. that no library inside the release APK has a known vulnerability (osv-scanner, docs/DEPENDENCY_SCAN.md).
+name: build
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: polyglot-academy
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: android-actions/setup-android@v3
+      - name: No keys in the repository
+        run: |
+          if git grep -nE 'sk-o[r]-v1-[A-Za-z0-9]{20,}|sk-ant-[A-Za-z0-9_-]{20,}|sk-proj-[A-Za-z0-9_-]{20,}|AIza[0-9A-Za-z_-]{30,}' -- . ; then
+            echo "A key-like string is committed." ; exit 1
+          fi
+      - name: Build and test
+        run: ./gradlew build -Ppolyglot.android=true :androidApp:assembleDebug --continue
+      - name: Known vulnerabilities in the shipped libraries
+        run: |
+          curl -sSfL -o /tmp/osv-scanner https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64
+          echo "fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8  /tmp/osv-scanner" | sha256sum -c -
+          chmod +x /tmp/osv-scanner
+          ./gradlew -I tools/list-dependencies.init.gradle writeDependencyLists -Ppolyglot.android=true --no-configuration-cache -q
+          /tmp/osv-scanner scan source --lockfile gradle.lockfile:build/osv/shipped/gradle.lockfile
+          # Build tools are reported, not enforced: most of them come with the Android Gradle plugin.
+          /tmp/osv-scanner scan source --lockfile gradle.lockfile:build/osv/other/gradle.lockfile || true
+      - name: Size budget
+        run: python3 tools/perf_budget.py .
+      - name: Test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: polyglot-academy/**/build/test-results/**/*.xml
