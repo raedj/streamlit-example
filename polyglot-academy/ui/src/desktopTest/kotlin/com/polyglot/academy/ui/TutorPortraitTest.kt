@@ -49,6 +49,9 @@ class TutorPortraitTest {
             assertTrue((0..30).any { !near(at(i, 0.5f, 0.53f + it / 500f), skin) }, "$i ${s.hairStyle}: no mouth")
         }
         specs.forEachIndexed { i, s -> if (s.hairStyle == HairStyle.HIJAB) assertTrue(near(at(i, 0.705f, 0.505f), Color(s.accentColor)), "an earring over the headscarf") }
+        // The owner's decision of 2026-12-23.
+        val aisyah = TutorRoster.tutors.indexOfFirst { it.id == "aisyah" }
+        assertTrue(near(at(aisyah, 0.5f, 0.2f), Color(specs[aisyah].accentColor)), "Aisyah wears a headscarf")
         val portraits = specs.indices.map { i -> List(400) { k -> at(i, 0.05f + (k % 20) * 0.045f, 0.05f + (k / 20) * 0.045f) } }
         assertEquals(specs.toSet().size, portraits.toSet().size, "two different tutors look the same")
     }

@@ -5,7 +5,7 @@ images). Source: `ui/.../designsystem/Illustrations.kt` unless noted.
 
 | Asset | Purpose | Scaling | Accessibility | Theme | Source |
 |---|---|---|---|---|---|
-| `TutorAvatar` ×11 (from `AvatarSpec`; redrawn 2026-12-22, ART-10) | Tutor portraits: shaped face, ears, nose and eyebrows, 7 hairstyles in use and a headscarf no tutor wears yet; idle/listening ring/thinking dots/speaking mouth | Vector, any size (56–120 dp used) | `TUTOR_AVATAR_DESC` content description | Uses accent + theme surface | Original, this repo |
+| `TutorAvatar` ×11 (from `AvatarSpec`; redrawn 2026-12-22, ART-10) | Tutor portraits: shaped face, ears, nose and eyebrows, 7 hairstyles and the headscarf Aisyah wears (2026-12-23); idle/listening ring/thinking dots/speaking mouth | Vector, any size (56–120 dp used) | `TUTOR_AVATAR_DESC` content description | Uses accent + theme surface | Original, this repo |
 | `HeroIllustration` WELCOME | Onboarding/new learner: speech bubbles "Aa ع 中 Ñ" | Vector | Generic "Illustration" description | Theme colours | Original |
 | REVIEW_DONE / SUCCESS | Star + arc for completion states | Vector | ″ | ″ | Original |
 | EMPTY_LIBRARY | Stacked documents | Vector | ″ | ″ | Original |

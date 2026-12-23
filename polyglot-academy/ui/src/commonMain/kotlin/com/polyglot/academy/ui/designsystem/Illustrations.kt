@@ -222,14 +222,18 @@ private fun DrawScope.drawBody(spec: AvatarSpec, accent: Color, skin: Color, w: 
     drawPath(Path().apply {
         moveTo(w * 0.42f, h * 0.7f); cubicTo(w * 0.3f, h * 0.74f, w * 0.15f, h * 0.76f, w * 0.1f, h * 1.05f)
         lineTo(w * 0.9f, h * 1.05f); cubicTo(w * 0.85f, h * 0.76f, w * 0.7f, h * 0.74f, w * 0.58f, h * 0.7f); close()
-    }, accent)
+    }, if (spec.hairStyle == HairStyle.HIJAB) shadeOf(accent, 0.5f) else accent)
     if (spec.hairStyle == HairStyle.HIJAB) {
         // The cloth falls over the shoulders and hides the neck.
         drawPath(Path().apply {
-            moveTo(w * 0.3f, h * 0.5f); cubicTo(w * 0.27f, h * 0.7f, w * 0.26f, h * 0.8f, w * 0.3f, h * 0.88f)
-            quadraticTo(w * 0.5f, h * 0.98f, w * 0.7f, h * 0.88f); cubicTo(w * 0.74f, h * 0.8f, w * 0.73f, h * 0.7f, w * 0.7f, h * 0.5f); close()
-        }, shadeOf(accent, 0.22f))
-        drawPath(Path().apply { moveTo(w * 0.35f, h * 0.72f); quadraticTo(w * 0.52f, h * 0.84f, w * 0.69f, h * 0.74f) }, shadeOf(accent, 0.4f), style = Stroke(w * 0.01f, cap = StrokeCap.Round))
+            moveTo(w * 0.25f, h * 0.48f); cubicTo(w * 0.27f, h * 0.64f, w * 0.25f, h * 0.73f, w * 0.17f, h * 0.81f)
+            cubicTo(w * 0.28f, h * 0.87f, w * 0.4f, h * 0.93f, w * 0.52f, h * 0.97f); cubicTo(w * 0.63f, h * 0.93f, w * 0.73f, h * 0.87f, w * 0.83f, h * 0.81f)
+            cubicTo(w * 0.75f, h * 0.73f, w * 0.73f, h * 0.64f, w * 0.75f, h * 0.48f); close()
+        }, accent)
+        // Folds: under the chin, and where one end crosses over the other.
+        val fold = Stroke(w * 0.011f, cap = StrokeCap.Round)
+        drawPath(Path().apply { moveTo(w * 0.3f, h * 0.66f); quadraticTo(w * 0.42f, h * 0.79f, w * 0.63f, h * 0.755f) }, shadeOf(accent, 0.35f), style = fold)
+        drawPath(Path().apply { moveTo(w * 0.7f, h * 0.67f); quadraticTo(w * 0.6f, h * 0.82f, w * 0.34f, h * 0.875f) }, shadeOf(accent, 0.35f), style = fold)
         return
     }
     drawPath(Path().apply {

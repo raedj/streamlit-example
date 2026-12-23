@@ -25,7 +25,7 @@ data class AvatarSpec(
     val accessory: Accessory,
 )
 
-/** [HIJAB] covers the hair in the tutor's accent colour. No tutor wears it yet: that is the owner's decision (ART-10). */
+/** [HIJAB] covers the hair in the tutor's accent colour. Aisyah wears it: the owner's decision of 2026-12-23 (ART-10). */
 enum class HairStyle { SHORT, LONG, BUN, CURLY, BOB, BALD_BEARD, WAVY, HIJAB }
 enum class Accessory { NONE, GLASSES, HEADPHONES, SCARF, EARRINGS, TIE }
 
@@ -107,7 +107,7 @@ object TutorRoster {
             minLevel = CefrLevel.PRE_A1, maxLevel = CefrLevel.B2, questionRate = 0.8, usesNativeLanguageSupport = true,
             focusAreas = listOf(Gloss("Everyday conversation", "المحادثة اليومية"), Gloss("Formal and casual words", "الكلمات الرسمية والعامية")),
             preferredVoiceGender = VoiceGender.FEMALE,
-            avatar = AvatarSpec(0xFFD9A47E, 0xFF1E1410, HairStyle.LONG, 0xFF00897B, Accessory.SCARF),
+            avatar = AvatarSpec(0xFFD9A47E, 0xFF1E1410, HairStyle.HIJAB, 0xFF00897B, Accessory.NONE),
             behaviourPrompt = "Be warm and encouraging and use standard Malaysian Malay (Bahasa Melayu). Prefer recasts. " +
                 "When a word is mainly formal or mainly casual, say so in one short note. Keep replies to 1-3 sentences.",
         ),
