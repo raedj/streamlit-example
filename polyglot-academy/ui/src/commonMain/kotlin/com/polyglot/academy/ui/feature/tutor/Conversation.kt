@@ -4,6 +4,7 @@ import com.polyglot.academy.ui.designsystem.PolyIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -12,8 +13,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -21,8 +22,10 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -80,6 +83,7 @@ import com.polyglot.academy.ui.designsystem.PolyglotTheme
 import com.polyglot.academy.ui.designsystem.PrimaryButton
 import com.polyglot.academy.ui.designsystem.QuietButton
 import com.polyglot.academy.ui.designsystem.ScreenScaffold
+import com.polyglot.academy.ui.designsystem.scaffoldPadding
 import com.polyglot.academy.ui.designsystem.SecondaryButton
 import com.polyglot.academy.ui.designsystem.SectionHeader
 import com.polyglot.academy.ui.designsystem.StateMessage
@@ -130,11 +134,20 @@ fun ConversationScreen(tutorId: String, scenarioId: String?, offline: Boolean) {
         if (summary != null) {
             Column(Modifier.fillMaxSize().padding(padding)) { SummaryView(state, lang) }
         } else {
-            Column(Modifier.fillMaxSize().padding(padding).imePadding()) {
-                EngineHeader(state, controller)
-                state.mission?.let { MissionPanel(state, it) }
-                FreeTalkNotice(state)
-                Transcript(state, controller, lang, Modifier.weight(1f))
+            Column(Modifier.fillMaxSize().scaffoldPadding(padding)) {
+                // The reply field is measured first. When the keyboard leaves little room, the header and its notices
+                // scroll, so they never squash the field or push the messages off the page.
+                BoxWithConstraints(Modifier.weight(1f)) {
+                    val headerMax = maxOf(maxHeight - MIN_TRANSCRIPT, maxHeight / 2)
+                    Column(Modifier.fillMaxSize()) {
+                        Column(Modifier.fillMaxWidth().heightIn(max = headerMax).verticalScroll(rememberScrollState())) {
+                            EngineHeader(state, controller)
+                            state.mission?.let { MissionPanel(state, it) }
+                            FreeTalkNotice(state)
+                        }
+                        Transcript(state, controller, lang, Modifier.weight(1f))
+                    }
+                }
                 InputBar(state, controller, lang)
             }
         }
@@ -506,3 +519,6 @@ private fun SummaryView(state: ConversationState, lang: LanguageCode) {
         }
     }
 }
+
+/** The messages keep at least this much height, unless the page itself is shorter than twice that. */
+private val MIN_TRANSCRIPT = 160.dp

@@ -1,5 +1,9 @@
 package com.polyglot.academy.ui.designsystem
 
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -27,10 +31,12 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
@@ -124,6 +130,12 @@ fun ContentColumn(
         )
     }
 }
+
+/**
+ * For the content of a [ScreenScaffold]: keeps it clear of the bars and of the keyboard. The keyboard covers the
+ * bottom bar, so only the taller of the two is left free, never both.
+ */
+fun Modifier.scaffoldPadding(padding: PaddingValues): Modifier = padding(padding).consumeWindowInsets(padding).imePadding()
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -522,6 +534,21 @@ fun AppTextField(
         else androidx.compose.foundation.text.KeyboardOptions.Default,
         keyboardActions = if (onSubmit != null) androidx.compose.foundation.text.KeyboardActions(onDone = { onSubmit() }) else androidx.compose.foundation.text.KeyboardActions.Default,
     )
+}
+
+/**
+ * A search field that sits below other content. Typing moves it to the top of the page, so what it finds shows
+ * between the field and the keyboard.
+ */
+@Composable
+fun SearchField(query: String, onQueryChange: (String) -> Unit, label: String, modifier: Modifier = Modifier) {
+    val requester = remember { BringIntoViewRequester() }
+    val scope = rememberCoroutineScope()
+    AppTextField(query, {
+        onQueryChange(it)
+        // A box taller than any page: scrolling to it can only line up its top edge, which is the field's.
+        if (it.isNotBlank()) scope.launch { requester.bringIntoView(Rect(0f, 0f, 1f, 100_000f)) }
+    }, label, modifier.bringIntoViewRequester(requester))
 }
 
 /** Centered state used for empty, error and permission states so they all look consistent. */

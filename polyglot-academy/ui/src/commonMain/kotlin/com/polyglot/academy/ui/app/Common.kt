@@ -32,6 +32,7 @@ import com.polyglot.academy.ui.designsystem.LoadingPlaceholder
 import com.polyglot.academy.ui.designsystem.PolyglotTheme
 import com.polyglot.academy.ui.designsystem.ScreenScaffold
 import com.polyglot.academy.ui.designsystem.StateMessage
+import com.polyglot.academy.ui.designsystem.scaffoldPadding
 import com.polyglot.academy.ui.i18n.K
 import com.polyglot.academy.ui.i18n.LocalStrings
 import com.polyglot.academy.ui.navigation.Tab
@@ -54,6 +55,7 @@ fun <T> LoadContent(loader: Loader<T>, modifier: Modifier = Modifier, content: @
 
 /**
  * Standard scrolling screen: top bar with back, constrained content width, bottom spacing.
+ * The page ends where the keyboard starts, so the field being typed in is never behind it.
  * A tab's main screen carries the navigation: a bottom bar on phones, a side rail on wider windows.
  * [wide] lets a screen that lays out [com.polyglot.academy.ui.designsystem.TwoPane]s use the extra width.
  */
@@ -76,7 +78,7 @@ fun ScrollScreen(
             bottomBar = { if (tab != null && !rail) AppBottomBar(tab) },
             modifier = Modifier.weight(1f),
         ) { padding ->
-            Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())) {
+            Column(Modifier.fillMaxSize().scaffoldPadding(padding).verticalScroll(rememberScrollState())) {
                 ContentColumn(padding = PaddingValues(top = 4.dp, bottom = 24.dp), wide = wide, content = content)
             }
         }

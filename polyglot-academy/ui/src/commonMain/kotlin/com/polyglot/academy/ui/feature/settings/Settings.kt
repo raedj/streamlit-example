@@ -77,6 +77,7 @@ import com.polyglot.academy.ui.designsystem.PolyglotTheme
 import com.polyglot.academy.ui.designsystem.PrimaryButton
 import com.polyglot.academy.ui.designsystem.QuietButton
 import com.polyglot.academy.ui.designsystem.SecondaryButton
+import com.polyglot.academy.ui.designsystem.scaffoldPadding
 import com.polyglot.academy.ui.designsystem.SectionHeader
 import com.polyglot.academy.ui.designsystem.SettingsRow
 import com.polyglot.academy.ui.designsystem.SwitchRow
@@ -107,7 +108,7 @@ fun SettingsHost(section: SettingsSection?) {
     val app = LocalApp.current
     val open = section ?: SettingsSection.APPEARANCE
     com.polyglot.academy.ui.designsystem.ScreenScaffold(s[K.SETTINGS_TITLE], onBack = { app.nav.pop() }, backLabel = s[K.BACK]) { padding ->
-        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().scaffoldPadding(padding), contentAlignment = Alignment.TopCenter) {
             val sp = PolyglotTheme.spacing
             Row(Modifier.widthIn(max = com.polyglot.academy.ui.designsystem.MaxTwoPaneWidth).fillMaxSize().padding(horizontal = sp.gutter).testTag("two-pane"),
                 horizontalArrangement = Arrangement.spacedBy(sp.xl)) {

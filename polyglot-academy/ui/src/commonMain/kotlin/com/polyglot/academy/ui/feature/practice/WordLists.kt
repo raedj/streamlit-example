@@ -45,7 +45,7 @@ import com.polyglot.academy.ui.app.ScrollScreen
 import com.polyglot.academy.ui.app.rememberLoader
 import com.polyglot.academy.ui.app.rememberSpeaker
 import com.polyglot.academy.ui.app.rememberToast
-import com.polyglot.academy.ui.designsystem.AppTextField
+import com.polyglot.academy.ui.designsystem.SearchField
 import com.polyglot.academy.ui.designsystem.AudioButton
 import com.polyglot.academy.ui.designsystem.Banner
 import com.polyglot.academy.ui.designsystem.BannerKind
@@ -147,7 +147,7 @@ fun WordLevelScreen(level: Int) {
                     if (progress.started > 0) SecondaryButton(s[K.WORDLEVEL_REVIEW], { app.nav.push(Route.Review) }, Modifier.fillMaxWidth())
                     SecondaryButton(s[K.WORDLEVEL_TEST], { app.nav.push(Route.WordTest(level)) }, Modifier.fillMaxWidth())
                 }
-                AppTextField(query, { query = it }, s[K.WORDLEVEL_SEARCH])
+                SearchField(query, { query = it }, s[K.WORDLEVEL_SEARCH])
                 val needle = TextNormalizer.loose(query)
                 val filtered = if (query.isBlank()) words else words.filter { e ->
                     TextNormalizer.loose(e.term).contains(needle) || TextNormalizer.loose(s.gloss(e.meaning)).contains(needle) ||
