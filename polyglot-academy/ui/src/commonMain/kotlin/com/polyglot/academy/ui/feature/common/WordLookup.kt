@@ -102,7 +102,8 @@ private fun WordCard(tapped: String, entry: WordEntry?, language: LanguageCode, 
     var added by remember(entry?.id) { mutableStateOf<Boolean?>(null) }
     val explain = app.profile.explanationLanguage.takeIf { it != language } ?: if (language == LanguageCode.ENGLISH) LanguageCode.ARABIC else LanguageCode.ENGLISH
     PolyCard(containerColor = c.primaryContainer.copy(alpha = if (c.isDark) 0.35f else 0.5f), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            com.polyglot.academy.ui.designsystem.WordPicture(entry?.id, size = 64.dp)
             Column(Modifier.weight(1f)) {
                 LearningText(entry?.term ?: tapped, language, style = MaterialTheme.typography.titleLarge, reading = entry?.pronunciation)
             }

@@ -97,7 +97,11 @@ class RealNetworkEngineTest {
         detail(ProviderCatalog.LOCAL_SERVER, "http://127.0.0.1:$closed/v1").let { assertTrue("ConnectException" in it, it) }
         detail(ProviderCatalog.OPENAI, "https://no-such-host.invalid/v1").let { assertTrue("UnknownHost" in it, it) }
         ServerSocket(0, 1, loopback).use { plain -> // a server that answers a TLS greeting in plain text
-            thread(isDaemon = true) { runCatching { plain.accept().use { it.getOutputStream().write("HTTP/1.1 400 Bad Request\r\n\r\n".toByteArray()); Thread.sleep(500) } } }
+            thread(isDaemon = true) { runCatching { plain.accept().use {
+                // Read the greeting first: closing with unread data resets the connection, and the reply can be lost.
+                it.getInputStream().read(ByteArray(4096))
+                it.getOutputStream().write("HTTP/1.1 400 Bad Request\r\n\r\n".toByteArray()); Thread.sleep(500)
+            } } }
             detail(ProviderCatalog.OPENAI, "https://127.0.0.1:${plain.localPort}/v1").let { assertTrue("SSL" in it, it) }
         }
         server.createContext("/slow/chat/completions") { x -> runCatching { Thread.sleep(3_000) }; x.close() }

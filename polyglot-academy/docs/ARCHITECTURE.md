@@ -41,6 +41,11 @@ Kotlin object per language and level (`core/.../wordlist/generated/<Lang>LevelNN
 entries each, rows kept as tab-separated string literals) plus an index. This keeps every
 generated method far below the JVM's 64 KB method limit and lets each level load on its own.
 
+Pictures of everyday things (ART-13) work the same way: `content/images/pictures.txt` holds the drawings as text and
+`content/images/words.tsv` says which words each one shows. `python tools/gen_pictures.py` checks both and generates
+`GeneratedPictures.kt`; with `--sheet out.html` it also writes a page to look at. `WordPictures` (core) reads them and
+`WordPicture` (ui) draws them. A word gets a picture only when its main meaning can be drawn.
+
 At run time `WordLists.of(language)` parses a language's levels on first use only (a `lazy` per
 language), so start-up cost does not depend on the number of lists. `WordMatcher` finds list
 words in sentences per language (case and script normalisation, French elision, Arabic clitics,

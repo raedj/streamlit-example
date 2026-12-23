@@ -261,6 +261,7 @@ private fun WordRecall(card: ReviewCard, lang: LanguageCode, others: List<String
     PolyCard {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(s[K.REVIEW_RECALL_PROMPT], style = MaterialTheme.typography.labelLarge, color = c.textSecondary)
+            com.polyglot.academy.ui.designsystem.WordPicture(card.state.itemId)
             // The same language lessons explain words in, which can differ from the interface language.
             Text(card.back.forLanguage(explainFor(lang, app.profile.explanationLanguage)), style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
         }
@@ -447,6 +448,7 @@ private fun ReviewSession(queue: List<ReviewCard>, lang: LanguageCode, chrome: R
                 style = if (lang == LanguageCode.MANDARIN) PolyglotTheme.learning.hanzi else PolyglotTheme.learning.term)
             AudioButton(s[K.PLAY_AUDIO], { speaker.toggle(card.front, lang) }, playing = speaker.playingText == card.front)
             if (revealed) {
+                com.polyglot.academy.ui.designsystem.WordPicture(card.state.itemId)
                 Text(s.gloss(card.back), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
                 card.example?.let { LearningText(it, lang, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center) }
             }

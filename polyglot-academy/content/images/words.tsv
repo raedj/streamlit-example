@@ -1,0 +1,213 @@
+# Seeded by matching meanings, then checked by eye against tools/gen_pictures.py --sheet.
+# Which words each picture shows: picture, then English, Chinese and Malay word ids without "<lang>_w_". Only words whose main meaning is the thing drawn.
+water	water	shui	air
+bread	bread	mianbao	roti
+rice	rice	mifan	nasi
+noodles		miantiao	mi
+dumpling		jiaozi	
+egg	egg	jidan	telur
+meat	meat	rou	daging
+apple	apple	pingguo	epal
+banana	banana	xiangjiao	pisang
+orange	orange	chengzi	oren
+lemon		ningmeng	limau
+grape	grape	putao	anggur
+strawberry			strawberi
+mango			mangga
+pineapple			nanas
+watermelon		xigua	tembikai
+coconut			kelapa
+durian			durian
+tomato	tomato	xihongshi	tomato
+potato	potato	tudou	kentang
+carrot	carrot	huluobo	lobak_merah
+onion	onion	yangcong	bawang
+garlic			bawang_putih
+corn		yumi	
+chilli		lajiao	cili
+mushroom		mogu	
+salad	salad	shala	
+vegetable	vegetable	shucai	sayur
+fruit	fruit	shuiguo	buah
+milk	milk	niunai	susu
+juice	juice	guozhi	jus
+coffee	coffee	kafei	kopi
+tea	tea	cha	teh
+sugar	sugar	tang_sugar	gula
+salt	salt	yan	garam
+cake	cake	dangao	kek
+soup	soup	tang_soup	sup
+cheese	cheese	naitao_cheese	keju
+sandwich	sandwich	sanmingzhi	sandwic
+pizza	pizza		
+chocolate	chocolate	qiaokeli	
+icecream		bingqilin	aiskrim
+honey	honey	fengmi	madu
+cup	cup	beizi	cawan
+glass	glass		gelas
+plate	plate	panzi	pinggan
+bowl	bowl	wan_bowl	mangkuk
+spoon	spoon	shaozi	sudu
+fork	fork	chazi	garpu
+knife	knife	dao_knife	pisau
+chopsticks		kuaizi	
+bottle	bottle	pingzi	botol
+pot		guo_pot	periuk
+kettle	kettle		cerek
+fridge	fridge	bingxiang	peti_sejuk
+house	house	fangzi	rumah
+door	door	men	pintu
+window	window	chuanghu	tingkap
+roof	roof	wuding	bumbung
+stairs	stairs	louti	tangga
+table	table	zhuozi	meja
+desk	desk	shuzhuo	
+chair	chair	yizi	kerusi
+bed	bed	chuang	katil
+sofa	sofa	shafa	sofa
+pillow	pillow	zhentou	bantal
+lamp	lamp	deng_lamp	lampu
+bulb	bulb	dengpao	mentol
+clock	clock	zhong_clock	jam
+key	key	yaoshi	kunci
+mirror	mirror	jingzi	cermin
+cupboard	cupboard	guizi,yigui	almari
+curtain	curtain	chuanglian	langsir
+carpet	carpet	ditan	permaidani
+candle	candle	lazhu	lilin
+towel	towel	maojin	tuala
+soap		feizao	sabun
+toothbrush		yashua	berus_gigi
+comb	comb	shuzi_comb	sikat
+toilet	toilet	xishoujian,cesuo,weishengjian	tandas
+shower	shower	linyu	pancuran
+fan			kipas
+bucket	bucket		baldi
+broom	broom	saozhou	penyapu
+basket		lanzi	bakul
+box	box	hezi	kotak
+ladder	ladder	tizi	
+hammer	hammer	chuizi	tukul
+scissors		jiandao	gunting
+book	book	shu	buku
+newspaper	newspaper	baozhi	surat_khabar
+letter	letter	xin_letter	surat
+paper	paper	zhi_paper	kertas
+pen	pen	bi_pen	pen
+pencil		qianbi	
+eraser		xiangpi	pemadam
+ruler		chizi	pembaris
+bag	bag	bao,daizi	beg
+suitcase	luggage,suitcase	xingli	bagasi
+umbrella	umbrella	yusan	payung
+glasses		yanjing_glasses	cermin_mata
+wallet	wallet	qianbao	dompet
+money	money	qian	duit
+coin	coin	yingbi	syiling
+ticket	ticket	piao	tiket
+passport	passport	huzhao	pasport
+map	map	ditu	peta
+phone	phone	shouji	telefon
+computer	computer	diannao	komputer
+tv	tv	dianshi	televisyen
+radio	radio	shouyinji	radio
+camera	camera	zhaoxiangji	
+gift	present,gift	liwu	hadiah
+ball	ball		bola
+football	football	zuqiu	bola_sepak
+guitar	guitar	jita	gitar
+piano	piano	gangqin	piano
+drum	drum		gendang
+crown	crown	huangguan	mahkota
+flag	flag	guoqi	bendera
+medicine	medicine	yao_medicine	ubat
+wheel	wheel	lunzi	roda
+tent	tent	zhangpeng	khemah
+shirt	shirt	chenshan	baju,kemeja
+trousers	trousers	kuzi	seluar
+dress	dress	qunzi	
+skirt	skirt		
+sweater	sweater	maoyi	baju_sejuk
+coat	coat,jacket	waitao	jaket,kot
+hat	hat	maozi	topi
+shoe	shoe	xie_shoe	kasut
+boot	boot	xuezi	but
+sock	sock	wazi	stoking
+glove	glove		sarung_tangan
+scarf	scarf	weijin	selendang
+belt	belt		tali_pinggang
+button	button		butang
+ring		jiezhi	cincin
+helmet	helmet	toukui	topi_keledar
+cat	cat	mao	kucing
+dog	dog	gou	anjing
+rabbit		tuzi	arnab
+mouse	mouse	laoshu	tikus
+cow	cow	niu_cow	lembu
+pig	pig	zhu_pig	babi
+sheep	sheep	yang_sheep	biri_biri
+horse	horse	ma_horse	kuda
+duck	duck	yazi	itik
+chicken	chicken	ji_chicken	ayam
+bird	bird	niao	burung
+fish	fish	yu_fish	ikan
+frog	frog	qingwa	katak
+turtle			penyu
+snake		she	ular
+elephant	elephant	daxiang	gajah
+lion		shizi	singa
+tiger		laohu	harimau
+monkey		houzi	monyet
+panda		xiongmao	
+bee	bee	mifeng	lebah
+butterfly	butterfly	hudie	rama_rama
+spider		zhizhu	labah_labah
+ant			semut
+sun	sun	taiyang	matahari
+moon	moon	yueliang	
+star	star	xingxing	bintang
+cloud	cloud	yun	awan
+rain	rain	yu	hujan
+snow	snow	xue_snow	
+wind	wind	feng	angin
+rainbow	rainbow	caihong	pelangi
+fire	fire	huo	api
+ice	ice	bing	
+tree	tree	shu_tree	pokok
+leaf	leaf	yezi	daun
+flower	flower	hua	bunga
+mountain	mountain	shan	gunung
+river	river	he_river	sungai
+sea	sea	hai_sea	laut
+beach	beach		pantai
+island	island	dao_island	pulau
+lake	lake	hu	tasik
+forest	forest	senlin	hutan
+bridge	bridge	qiao_bridge	jambatan
+building	building	dalou	bangunan
+hospital	hospital	yiyuan	hospital
+school	school	xuexiao	sekolah
+church	church	jiaotang	gereja
+mosque			masjid
+car	car	che,qiche	kereta
+taxi	taxi	chuzuche	teksi
+bus	bus	gonggongqiche	bas
+lorry		kache	lori
+ambulance	ambulance	jiuhuche	ambulans
+bicycle	bike	zixingche	basikal
+motorcycle			motosikal
+train	train	huoche	kereta_api
+plane	plane	feiji	kapal_terbang
+boat	boat	chuan_boat	bot
+ship	ship		kapal
+eye	eye	yanjing	mata
+ear	ear	erduo	telinga
+nose	nose	bizi	hidung
+mouth	mouth	zui_mouth	mulut
+tooth	tooth	ya	gigi
+hand	hand	shou	tangan
+foot	foot	jiao_foot	kaki
+leg	leg	tui	
+finger	finger	shouzhi	jari
+bone	bone	gutou	tulang
+heart	heart	xinzang	jantung

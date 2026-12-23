@@ -162,6 +162,7 @@ fun WordLevelScreen(level: Int) {
                                 LearningText(e.term, lang, style = MaterialTheme.typography.titleMedium, reading = e.pronunciation.takeIf { lang == LanguageCode.MANDARIN })
                                 Text(s.gloss(e.meaning), style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
                             }
+                            com.polyglot.academy.ui.designsystem.WordPicture(e.id, Modifier.padding(horizontal = 4.dp), size = 48.dp)
                             AudioButton(s[K.PLAY_AUDIO], { speaker.toggle(e.term, lang) }, playing = speaker.playingText == e.term)
                         }
                         Pill(statusLabel(s, states[e.id]))
@@ -198,6 +199,7 @@ fun WordDetailScreen(entryId: String) {
     ScrollScreen(entry.term) {
         PolyCard {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                com.polyglot.academy.ui.designsystem.WordPicture(entry.id, size = 144.dp)
                 Text(s.f(K.WORD_RANK, entry.rank, entry.level), style = MaterialTheme.typography.labelMedium, color = c.textSecondary)
                 LearningText(entry.term, lang, reading = entry.pronunciation, textAlign = TextAlign.Center,
                     style = if (lang == LanguageCode.MANDARIN) PolyglotTheme.learning.hanzi else PolyglotTheme.learning.term)
@@ -338,6 +340,7 @@ fun WordTestScreen(level: Int) {
                             }
                             WordTestMode.WORD -> {
                                 Text(s[K.WORDTEST_PROMPT_WORD], style = MaterialTheme.typography.bodyMedium, color = c.textSecondary)
+                                com.polyglot.academy.ui.designsystem.WordPicture(q.entry.id)
                                 Text(s.gloss(q.entry.meaning), style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
                             }
                             WordTestMode.LISTENING -> {

@@ -18,7 +18,7 @@ images). Source: `ui/.../designsystem/Illustrations.kt` unless noted.
 | Learning icons (8, `PolyIcons.kt`) | Reviews, tones, stroke writing, AI, mistakes, speaking path, rest day, languages | Vector | Same as Material Icons | Tinted by theme | Original, drawn in code for this app |
 | Material Icons (exact copies of those in use, `PolyIcons.kt`) | Action icons | Vector | Content descriptions on meaningful icons | Tinted by theme | Apache-2.0 (Google), copied from version 1.7.3 |
 | Stroke-order animation (`StrokeOrderPlayer`, `drawStrokeOrder`) | Chinese stroke order on word pages and in writing practice | Vector, drawn in code from stroke medians | Content description with character and stroke count; no animation with reduced motion | Theme colours | Code original; data from Make Me a Hanzi, Arphic Public License (content/hanzi) |
+| Word pictures ×211 (`WordPicture`, ART-13, 2026-12-23) | Everyday things in the English, Chinese and Malay word lists: word page, list, lookup card, new-word card, and recall questions beside the meaning | Vector, 48–144 dp | Decorative: the meaning is always written beside it, so screen readers skip it | Own fixed colours on a tile, slightly darker in the dark theme | Original, written by AI for this app and looked at one by one by the AI, not by a person: `content/images/pictures.txt`, compiled by `tools/gen_pictures.py` |
 | Font `res/font/noto_nastaliq_urdu.ttf` | Urdu learning content in Nastaliq (Android) | Variable font | Text stays selectable/readable by screen readers | Theme text colours | SIL OFL 1.1, Noto Project (see CONTENT_SOURCES.md) |
 
-Not yet provided: adaptive-icon foreground/background layers and Play Store artwork; vocabulary
-images; cultural-context illustrations.
+Not yet provided: Play Store artwork; cultural-context illustrations.

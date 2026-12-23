@@ -182,6 +182,8 @@ fun ExerciseView(exercise: Exercise, ctx: ExerciseContext, answered: Boolean, on
             is Exercise.FillInBlank -> TypedView(exercise.sentence, exercise.acceptedAnswers, exercise.hint, ctx, answered, onAnswer, sentenceInTarget = true)
             is Exercise.Translate -> {
                 if (com.polyglot.academy.core.model.WORD_RECALL_MARK !in exercise.id) Text(s[K.TRANSLATE_PROMPT], style = MaterialTheme.typography.labelLarge, color = PolyglotTheme.colors.textSecondary)
+                // A word asked for by its meaning: the picture belongs to the meaning.
+                com.polyglot.academy.ui.designsystem.WordPicture(exercise.id.substringAfter(com.polyglot.academy.core.model.WORD_RECALL_MARK, ""))
                 TypedView(ctx.gloss(exercise.source), exercise.acceptedAnswers, null, ctx, answered, onAnswer, sentenceInTarget = false, tiles = true)
             }
             is Exercise.Dictation -> DictationView(exercise, ctx, answered, onAnswer)
@@ -207,6 +209,7 @@ private fun FlashcardView(e: Exercise.Flashcard, ctx: ExerciseContext, answered:
     val term = if (ctx.traditional) v.traditional ?: v.term else v.term
     PolyCard {
         Column(Modifier.fillMaxWidth().heightIn(min = 320.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically)) {
+            com.polyglot.academy.ui.designsystem.WordPicture(e.vocabularyId)
             LearningText(term, ctx.language, reading = if (ctx.showReading && readingShown) v.pronunciation ?: v.transliteration else null, textAlign = TextAlign.Center,
                 style = if (ctx.language == LanguageCode.MANDARIN) PolyglotTheme.learning.hanzi else PolyglotTheme.learning.term)
             if (ctx.showReading && !readingShown) QuietButton(s[K.SHOW_READING], { readingShown = true })
